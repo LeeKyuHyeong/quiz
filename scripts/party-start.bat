@@ -10,7 +10,7 @@ rem  Run it once while online first: Maven must cache its files to start offline
 rem  ASCII only on purpose: non-ASCII text in .bat files can make cmd misread lines.
 rem ============================================================
 set "PARTY_DIR=C:\party"
-set "JAVA_HOME=C:\Program Files\Java\jdk-17"
+set "JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot"
 rem ALLOW_LAN=0: only this laptop can open the app (default). The seed admin password is in the public repo,
 rem so anyone on the same Wi-Fi could log in, read answers and kick the MC out.
 rem ALLOW_LAN=1: phones on the same network can connect (backup phone console). Use only on a locked hotspot.

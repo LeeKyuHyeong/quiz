@@ -27,6 +27,8 @@ public class PartyGameState implements PartyVersioned {
     private long version;
     private PartyPhase phase = PartyPhase.WAIT;
     private int round;
+    /** 연습경기 중인가. 보드 표시용 — 규칙·점수 계산은 본게임과 같다. */
+    private boolean practice;
     private Map<PartyTeam, String> teamNames = defaultTeamNames();
     private Map<PartyTeam, Integer> scores = zeroScores();
 

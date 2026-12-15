@@ -111,10 +111,14 @@ public class PartyController {
         return act(version, gameService::backToWait);
     }
 
-    /** keepUsed=true 는 다음 판(이미 낸 문제는 다시 안 나옴), false 는 전부 비움. 빠지면 거부한다. */
+    /**
+     * keepUsed=true 는 다음 판(이미 낸 문제는 다시 안 나옴), false 는 전부 비움. 빠지면 거부한다.
+     * practice=true 면 연습경기(보드에 표시), 없으면 본게임.
+     */
     @PostMapping("/new")
-    public Map<String, Object> newGame(@RequestParam long version, @RequestParam boolean keepUsed) {
-        return act(version, () -> gameService.newGame(keepUsed));
+    public Map<String, Object> newGame(@RequestParam long version, @RequestParam boolean keepUsed,
+                                       @RequestParam(defaultValue = "false") boolean practice) {
+        return act(version, () -> gameService.newGame(keepUsed, practice));
     }
 
     @PostMapping("/teams")

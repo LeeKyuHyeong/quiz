@@ -318,6 +318,17 @@ class PartyControllerTest {
     }
 
     @Test
+    @DisplayName("[정상] 새 게임에 practice=true 를 주면 연습경기, 안 주면 본게임 — 보드 상태에 실린다")
+    void newGameCanBePractice() throws Exception {
+        mockMvc.perform(act("new").param("keepUsed", "true").param("practice", "true")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.state.board.practice").value(true));
+        mockMvc.perform(get("/admin/party/state").with(admin())).andExpect(jsonPath("$.practice").value(true));
+
+        mockMvc.perform(act("new").param("keepUsed", "true")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.state.board.practice").value(false));
+    }
+
+    @Test
     @DisplayName("[R-049] 스피드퀴즈 설정은 주제를 여러 개 받는다")
     void speedSetupTakesSeveralTopics() throws Exception {
         upload(row("SPEED", "동물", "TEXT", "코끼리"), row("SPEED", "직업", "TEXT", "소방관"),

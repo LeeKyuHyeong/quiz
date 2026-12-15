@@ -62,7 +62,9 @@
         });
 
         $('pbCat').textContent = headerOf(state);
+        $('pbPractice').hidden = !state.practice;
         $('pbWait').hidden = phase !== 'WAIT';
+        $('pbWaitTitle').textContent = state.practice ? '연습경기' : '준비 중';
         $('pbWaitSub').textContent = state.round > 0
             ? '라운드 ' + state.round + ' 끝 · 다음 문제를 기다리는 중'
             : '다음 문제를 기다리는 중';
@@ -142,8 +144,12 @@
         $('pbBigA').classList.toggle('win', state.phase === 'END' && a > b);
         $('pbBigB').classList.toggle('win', state.phase === 'END' && b > a);
         $('pbFinalTitle').textContent = state.phase !== 'END' ? ''
-            : a === b ? '최종 결과 · 무승부'
-                : '최종 결과 · ' + state.teamNames[a > b ? 'A' : 'B'] + ' 승리!';
+            : a === b ? resultTitle(state) + ' · 무승부'
+                : resultTitle(state) + ' · ' + state.teamNames[a > b ? 'A' : 'B'] + ' 승리!';
+    }
+
+    function resultTitle(state) {
+        return state.practice ? '연습경기 결과' : '최종 결과';
     }
 
     function headerOf(state) {
@@ -158,7 +164,7 @@
             case 'SCORES':
                 return '점수판';
             case 'END':
-                return '최종 결과';
+                return resultTitle(state);
             default:
                 return state.round > 0 ? '라운드 ' + state.round : '파티 퀴즈';
         }
@@ -171,12 +177,16 @@
                     : state.bothWrong ? '곧 정답 공개'
                         : '먼저 손 든 사람만 · 오답이면 상대 팀 기회';
             case 'REVEAL':
+                // 이긴 팀이 이어서 고른다, 못 맞힌 라운드는 직전에 안 고른 팀 (plan §4-5)
+                return state.reveal && state.reveal.scoringTeam
+                    ? '다음 대분류 선택 → ' + state.teamNames[state.reveal.scoringTeam]
+                    : '다음 대분류 선택 → 이번에 안 고른 팀';
             case 'SCORES':
-                return '다음 대분류는 MC 가';
+                return '이긴 팀이 다음 대분류 선택';
             case 'END':
-                return '수고하셨습니다!';
+                return state.practice ? '곧 본게임을 시작합니다' : '수고하셨습니다!';
             default:
-                return '🔊 소리는 노트북 → HDMI → TV';
+                return state.practice ? '연습 점수는 본게임에 들어가지 않습니다' : '🔊 소리는 노트북 → HDMI → TV';
         }
     }
 

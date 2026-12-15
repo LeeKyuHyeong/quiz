@@ -38,6 +38,22 @@
     color: var(--text-secondary);
 }
 
+.pb-title {
+    display: flex;
+    align-items: center;
+    gap: 1.5vw;
+}
+
+.pb-practice {
+    padding: 0.8vh 1.5vw;
+    border-radius: 0.75rem;
+    background: var(--warning-dark);
+    color: var(--text-on-gradient);
+    font-size: 2.2vw;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
 .pb-scores {
     display: flex;
     gap: 1.5vw;

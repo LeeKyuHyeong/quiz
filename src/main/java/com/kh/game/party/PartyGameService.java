@@ -282,10 +282,16 @@ public class PartyGameService {
      * 같은 날 2판·3판에서 앞 판 문제가 다시 나오지 않게.
      */
     public synchronized void newGame(boolean keepUsed) {
+        newGame(keepUsed, false);
+    }
+
+    /** practice 면 연습경기로 시작한다. 다음 새 게임(본게임)에서 저절로 풀린다. */
+    public synchronized void newGame(boolean keepUsed, boolean practice) {
         PartyGameState previous = holder.get();
         holder.reset();
         PartyGameState state = holder.get();
-        boolean carried = false;
+        state.setPractice(practice);
+        boolean carried = practice;
         if (keepUsed) {
             state.getUsedItemIds().addAll(previous.getUsedItemIds());
             state.getUsedSongIds().addAll(previous.getUsedSongIds());
@@ -366,7 +372,7 @@ public class PartyGameService {
         }
         return new PartyBoardView(state.getVersion(),
                 (phase == PartyPhase.READY ? PartyPhase.WAIT : phase).name(),
-                state.getRound(), teamNames, scores, item, hints,
+                state.getRound(), state.isPractice(), teamNames, scores, item, hints,
                 onBoard ? name(state.getWrongTeam()) : null, bothWrong,
                 bothWrong && question.getPresentation() == PartyPresentation.AUDIO, reveal,
                 new PartyBoardView.Player(state.getPlayerSeq(), onBoard ? state.getPlayerCmd() : null),

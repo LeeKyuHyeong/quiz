@@ -5,7 +5,10 @@
 <link rel="stylesheet" th:href="@{/css/admin/party-board.css}">
 <div class="party-board" id="partyBoard" data-phase="WAIT">
     <header class="pb-hdr">
-        <div class="pb-cat" id="pbCat">준비 중</div>
+        <div class="pb-title">
+            <span class="pb-practice" id="pbPractice" hidden>연습경기</span>
+            <div class="pb-cat" id="pbCat">준비 중</div>
+        </div>
         <div class="pb-scores">
             <div class="pb-team a" id="pbTeamA"><span id="pbTeamNameA">남팀</span> <b id="pbScoreA">0</b></div>
             <div class="pb-team b" id="pbTeamB"><span id="pbTeamNameB">여팀</span> <b id="pbScoreB">0</b></div>
@@ -15,7 +18,7 @@
     <main class="pb-body">
         <!-- 대기 -->
         <section class="pb-wait" id="pbWait">
-            <div class="pb-big">준비 중</div>
+            <div class="pb-big" id="pbWaitTitle">준비 중</div>
             <div class="pb-sub" id="pbWaitSub">다음 문제를 기다리는 중</div>
             <button type="button" class="pb-fullscreen" id="pbFullscreen">전체화면</button>
         </section>

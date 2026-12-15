@@ -16,6 +16,7 @@
                     <!-- 헤더: 라운드 · 점수 -->
                     <section class="pc-card pc-head">
                         <div class="pc-head-info">
+                            <span class="pc-chip practice" id="pcPracticeChip" hidden>연습경기</span>
                             <span class="pc-chip on" id="pcRound">라운드 0</span>
                             <span class="pc-muted" id="pcPhase"></span>
                         </div>
@@ -140,6 +141,17 @@
                     </section>
 
                     <section class="pc-card">
+                        <h3>연습경기</h3>
+                        <div class="pc-status" id="pcPracticeStatus"></div>
+                        <div class="pc-row">
+                            <button type="button" class="pc-btn" id="pcPracticeStart" data-act="new" data-keep-used="true" data-practice="true"
+                                    data-confirm="연습경기를 시작할까요? 지금 점수·라운드는 0 이 되고, 보드에 '연습경기'가 표시됩니다.">연습경기 시작</button>
+                            <button type="button" class="pc-btn primary" id="pcPracticeEnd" data-act="new" data-keep-used="true"
+                                    data-confirm="본게임을 시작할까요? 연습 점수는 0 이 되고, 연습 때 낸 문제는 다시 안 나옵니다." hidden>본게임 시작 →</button>
+                        </div>
+                    </section>
+
+                    <section class="pc-card">
                         <h3>이력</h3>
                         <ul class="pc-hist" id="pcHistory"></ul>
                     </section>
@@ -165,7 +177,6 @@
                             <button type="button" class="pc-btn danger sm" data-act="new" data-keep-used="false"
                                     data-confirm="전부 초기화할까요? 점수와 지금까지 낸 문제 기록이 모두 지워집니다.">전부 초기화</button>
                         </div>
-                        <div class="pc-muted">연습경기 뒤 [이력 유지]로 시작하면 연습 때 띄운 문제는 안 나옴</div>
                         <div class="pc-row">
                             <button type="button" class="pc-btn danger sm" data-act="end"
                                     data-confirm="게임을 종료할까요? 보드에 최종 점수가 뜹니다.">게임 종료</button>

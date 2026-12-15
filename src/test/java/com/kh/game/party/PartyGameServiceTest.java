@@ -757,6 +757,32 @@ class PartyGameServiceTest {
     }
 
     @Test
+    @DisplayName("[정상] 연습경기는 보드에 표시되고, 본게임을 시작하면 표시·점수는 사라지고 연습 때 낸 문제는 안 나온다")
+    void practiceThenRealGame() {
+        Path file = tempDir.resolve("practice/party-state.json");
+        text("초성 · 과자", "포카칩");
+        text("초성 · 과자", "홈런볼");
+        PartyGameService game = serviceOn(file);
+        assertThat(game.boardView().practice()).isFalse();
+
+        game.newGame(true, true);
+        game.pick(PartyCategory.QUIZ, "초성 · 과자");
+        game.show();
+        game.correct(PartyTeam.A);
+        String practiced = game.consoleView().history().get(0).getAnswer();
+
+        assertThat(game.boardView().practice()).isTrue();
+        assertThat(serviceOn(file).boardView().practice()).as("앱을 다시 켜도 연습경기").isTrue();
+
+        game.newGame(true);
+
+        assertThat(game.boardView().practice()).isFalse();
+        assertThat(game.boardView().scores()).containsEntry("A", 0);
+        game.pick(PartyCategory.QUIZ, "초성 · 과자");
+        assertThat(game.consoleView().card().answer()).isNotEqualTo(practiced);
+    }
+
+    @Test
     @DisplayName("[정상] 타이머 경과 시간은 서버가 잰다 (문제가 떠 있을 때만)")
     void timerElapsedComesFromServer() {
         text("초성 · 과자", "포카칩");

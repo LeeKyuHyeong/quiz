@@ -159,6 +159,13 @@ button.pc-chip {
     color: var(--text-on-gradient);
 }
 
+.pc-chip.practice {
+    background: var(--badge-warning-bg);
+    color: var(--badge-warning-text);
+    border-color: transparent;
+    font-weight: 700;
+}
+
 .pc-chip.team-a {
     background: var(--badge-info-bg);
     color: var(--badge-info-text);

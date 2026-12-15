@@ -143,6 +143,7 @@
         const phase = state.phase;
         const board = state.board;
 
+        $('pcPracticeChip').hidden = !board.practice;
         $('pcRound').textContent = '라운드 ' + board.round;
         $('pcPhase').textContent = PHASE_LABEL[phase] || phase;
         ['A', 'B'].forEach((team) => {
@@ -330,8 +331,8 @@
         $('pcEnd').hidden = phase !== 'END';
         if (phase !== 'END') return;
         const scores = state.board.scores;
-        $('pcEndStatus').textContent = '최종 ' + teamName('A') + ' ' + scores.A + ' : ' + scores.B + ' ' + teamName('B')
-            + ' — 다음 판은 설정의 [새 게임]';
+        $('pcEndStatus').textContent = (state.board.practice ? '연습경기 ' : '최종 ') + teamName('A') + ' ' + scores.A + ' : ' + scores.B + ' ' + teamName('B')
+            + (state.board.practice ? ' — 오른쪽 [본게임 시작]' : ' — 다음 판은 설정의 [새 게임]');
     }
 
     function renderSide(phase) {
@@ -340,6 +341,13 @@
             + (phase === 'READY' ? ' (뽑은 문제는 아직 TV 에 안 보임)' : '');
         setEnabled($('pcScoresBtn'), phase !== 'SHOW' && phase !== 'END' && phase !== 'SCORES');
         setEnabled($('pcWaitBtn'), phase === 'SCORES' || phase === 'END');
+
+        const practice = state.board.practice;
+        $('pcPracticeStatus').textContent = practice
+            ? '연습경기 중 — 보드에 표시됨. 규칙·조작은 본게임과 같음'
+            : '본게임 중 — 연습 때 낸 문제는 본게임에 안 나옴';
+        $('pcPracticeStart').hidden = practice;
+        $('pcPracticeEnd').hidden = !practice;
 
         const list = $('pcHistory');
         list.replaceChildren();
@@ -549,6 +557,7 @@
         if (button.dataset.team) params.team = button.dataset.team;
         if (button.dataset.delta) params.delta = button.dataset.delta;
         if (button.dataset.keepUsed) params.keepUsed = button.dataset.keepUsed;
+        if (button.dataset.practice) params.practice = button.dataset.practice;
         act(action, params);
     });
 

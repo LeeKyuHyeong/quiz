@@ -10,16 +10,25 @@
             <div class="pb-cat" id="pbCat">준비 중</div>
         </div>
         <div class="pb-scores">
-            <div class="pb-team a" id="pbTeamA"><span id="pbTeamNameA">남팀</span> <b id="pbScoreA">0</b></div>
-            <div class="pb-team b" id="pbTeamB"><span id="pbTeamNameB">여팀</span> <b id="pbScoreB">0</b></div>
+            <div class="pb-team a" id="pbTeamA"><span id="pbTeamNameA">남팀</span> <i class="pb-wins" id="pbWinsA">0승</i> <b id="pbScoreA">8</b><small>명 남음</small></div>
+            <div class="pb-team b" id="pbTeamB"><span id="pbTeamNameB">여팀</span> <i class="pb-wins" id="pbWinsB">0승</i> <b id="pbScoreB">8</b><small>명 남음</small></div>
         </div>
     </header>
 
     <main class="pb-body">
         <!-- 대기 -->
-        <section class="pb-wait" id="pbWait">
+        <section class="pb-wait pb-choose" id="pbWait">
             <div class="pb-big" id="pbWaitTitle">준비 중</div>
             <div class="pb-sub" id="pbWaitSub">다음 문제를 기다리는 중</div>
+            <div class="pb-pick-teams" id="pbPickTeams" hidden>
+                <button type="button" class="pb-pick-team a" data-team="A">남팀</button>
+                <button type="button" class="pb-pick-team b" data-team="B">여팀</button>
+            </div>
+            <div class="pb-types" id="pbTypes" hidden></div>
+            <div class="pb-detail" id="pbSubs" hidden>
+                <div class="pb-options" id="pbOptions"></div>
+                <button type="button" class="pb-back" id="pbBack">← 뒤로</button>
+            </div>
             <button type="button" class="pb-fullscreen" id="pbFullscreen">전체화면</button>
         </section>
 
@@ -28,34 +37,38 @@
             <img class="pb-img" id="pbImg" alt="문제 사진" hidden>
             <div class="pb-text" id="pbText" hidden></div>
             <div class="pb-listen" id="pbListen" hidden>
-                <div class="pb-big">🎧 듣고 맞히세요</div>
+                <div class="pb-big" id="pbListenTitle">🎧 듣고 맞히세요</div>
                 <div class="pb-sub" id="pbListenSub"></div>
             </div>
+            <div class="pb-sub pb-say" id="pbSay" hidden></div>
             <div class="pb-turn" id="pbTurn" hidden></div>
             <ol class="pb-hints" id="pbHints" hidden></ol>
         </section>
 
         <!-- 정답 공개 -->
         <section class="pb-reveal" id="pbReveal" hidden>
+            <img class="pb-recap-img" id="pbRecapImg" alt="" hidden>
+            <div class="pb-recap-text" id="pbRecapText" hidden></div>
             <div class="pb-lab">정답</div>
             <div class="pb-ans" id="pbAnswer"></div>
             <div class="pb-det" id="pbDetail"></div>
             <div class="pb-who" id="pbWho"></div>
+            <div class="pb-det" id="pbWonNote" hidden></div>
         </section>
 
-        <!-- 점수판 · 종료 -->
+        <!-- 남은 인원 · 종료 -->
         <section class="pb-scoreboard" id="pbScoreboard" hidden>
             <div class="pb-final" id="pbFinalTitle"></div>
             <div class="pb-vs-row">
-                <div class="pb-bt a" id="pbBigA"><span id="pbBigNameA">남팀</span><b id="pbBigScoreA">0</b></div>
+                <div class="pb-bt a" id="pbBigA"><span id="pbBigNameA">남팀</span><b id="pbBigScoreA">8</b><small id="pbBigNoteA">명 남음</small></div>
                 <div class="pb-vs">VS</div>
-                <div class="pb-bt b" id="pbBigB"><span id="pbBigNameB">여팀</span><b id="pbBigScoreB">0</b></div>
+                <div class="pb-bt b" id="pbBigB"><span id="pbBigNameB">여팀</span><b id="pbBigScoreB">8</b><small id="pbBigNoteB">명 남음</small></div>
             </div>
         </section>
     </main>
 
     <footer class="pb-ftr">
-        <span id="pbFooter">🔊 소리는 노트북 → HDMI → TV</span>
+        <span id="pbFooter"></span>
         <span class="pb-conn" id="pbConn" hidden></span>
     </footer>
 </div>

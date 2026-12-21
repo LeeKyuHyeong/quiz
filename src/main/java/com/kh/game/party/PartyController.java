@@ -1,18 +1,22 @@
 package com.kh.game.party;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
  * 파티 본게임 경로. /admin/** 라 관리자만 들어온다(SecurityConfig 무변경).
  * 조작(POST)은 화면이 본 버전(version)을 함께 보내고, 성공하면 바뀐 콘솔 상태를 돌려받는다.
  */
+@Slf4j
 @RestController
 @RequestMapping("/admin/party")
 @RequiredArgsConstructor
@@ -38,16 +42,26 @@ public class PartyController {
         return gameService.remaining();
     }
 
+    /** 보드에서 고를 유형과 남은 문제 수. DB 를 읽으므로 폴링하지 않는다. */
+    @GetMapping("/board/types")
+    public Map<String, Map<String, Integer>> boardTypes() {
+        return gameService.boardTypes();
+    }
+
     // ---------- 조작 ----------
 
     @PostMapping("/pick")
     public Map<String, Object> pick(@RequestParam long version, @RequestParam String category,
                                     @RequestParam(required = false) String subCategory) {
-        if (PartyGameService.SONG.equals(category)) {
-            return act(version, () -> gameService.pickSong(subCategory));
-        }
-        PartyCategory parsed = parseCategory(category);
-        return act(version, () -> gameService.pick(parsed, subCategory));
+        return act(version, pickAction(category, subCategory));
+    }
+
+    /** 보드(TV)에서 유형을 고른다. 뽑힌 문제는 콘솔에만 뜬다 — 응답은 보드 상태라 정답이 없다. */
+    @PostMapping("/board/pick")
+    public Map<String, Object> pickFromBoard(@RequestParam long version, @RequestParam String category,
+                                             @RequestParam(required = false) String subCategory) {
+        PartyConsoleView state = gameService.apply(version, pickAction(category, subCategory));
+        return Map.of("success", true, "state", state.board());
     }
 
     @PostMapping("/show")
@@ -96,6 +110,31 @@ public class PartyController {
         return act(version, () -> gameService.adjustScore(team, delta));
     }
 
+    /** 유형을 고를 팀을 정한다(처음 한 번, 또는 잘못됐을 때). */
+    @PostMapping("/chooser")
+    public Map<String, Object> chooser(@RequestParam long version, @RequestParam PartyTeam team) {
+        return act(version, () -> gameService.setChooser(team));
+    }
+
+    /** 이긴 판 수를 고친다(잘못 올라간 승리). */
+    @PostMapping("/wins")
+    public Map<String, Object> wins(@RequestParam long version, @RequestParam PartyTeam team,
+                                    @RequestParam int delta) {
+        return act(version, () -> gameService.adjustWins(team, delta));
+    }
+
+    /** 남은 인원만 처음으로. */
+    @PostMapping("/reset-people")
+    public Map<String, Object> resetPeople(@RequestParam long version) {
+        return act(version, gameService::resetPeople);
+    }
+
+    /** 직전 판정·점수 조작 하나를 취소한다. 여러 번 누르면 차례로 거슬러 간다. */
+    @PostMapping("/undo")
+    public Map<String, Object> undo(@RequestParam long version) {
+        return act(version, gameService::undo);
+    }
+
     @PostMapping("/next")
     public Map<String, Object> next(@RequestParam long version) {
         return act(version, gameService::next);
@@ -123,8 +162,10 @@ public class PartyController {
 
     @PostMapping("/teams")
     public Map<String, Object> renameTeams(@RequestParam long version, @RequestParam String nameA,
-                                           @RequestParam String nameB) {
-        return act(version, () -> gameService.renameTeams(nameA, nameB));
+                                           @RequestParam String nameB,
+                                           @RequestParam(required = false) Integer sizeA,
+                                           @RequestParam(required = false) Integer sizeB) {
+        return act(version, () -> gameService.setTeams(nameA, nameB, sizeA, sizeB));
     }
 
     /** 띄운 문제를 정답 공개 없이 거둔다(죽은 영상·깨진 사진). */
@@ -140,7 +181,22 @@ public class PartyController {
 
     private Map<String, Object> act(long version, Runnable action) {
         PartyConsoleView state = gameService.apply(version, action);
-        return Map.of("success", true, "state", state, "remaining", gameService.remaining());
+        Map<String, Object> body = new LinkedHashMap<>(Map.of("success", true, "state", state));
+        try {
+            body.put("remaining", gameService.remaining());
+        } catch (DataAccessException e) {
+            // 조작은 이미 적용됐다 — 남은 수를 못 읽었다고 실패로 답하면 MC 가 한 번 더 누른다
+            log.warn("Party remaining counts not loaded after action: cause={}", e.getMessage());
+        }
+        return body;
+    }
+
+    private Runnable pickAction(String category, String subCategory) {
+        if (PartyGameService.SONG.equals(category)) {
+            return () -> gameService.pickSong(subCategory);
+        }
+        PartyCategory parsed = parseCategory(category);
+        return () -> gameService.pick(parsed, subCategory);
     }
 
     private static PartyCategory parseCategory(String category) {

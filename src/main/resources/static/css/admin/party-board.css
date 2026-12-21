@@ -38,6 +38,18 @@
     color: var(--text-secondary);
 }
 
+.pb-round {
+    margin-left: 1.2vw;
+    font-size: 1.6vw;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.party-board.idle,
+.party-board.idle * {
+    cursor: none;
+}
+
 .pb-title {
     display: flex;
     align-items: center;
@@ -73,6 +85,20 @@
     margin-left: 0.5vw;
 }
 
+.pb-wins {
+    margin-left: 0.4vw;
+    padding: 0.1vw 0.6vw;
+    border-radius: 0.5rem;
+    background: var(--overlay-medium);
+    font-size: 1.6vw;
+    font-style: normal;
+}
+
+.pb-team small {
+    font-size: 1.2vw;
+    margin-left: 0.2vw;
+}
+
 .pb-team.a {
     background: var(--info);
 }
@@ -89,12 +115,12 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 1.4vw;
-    color: var(--text-muted);
+    font-size: 2vw;
+    color: var(--text-secondary);
 }
 
 .pb-conn {
-    font-size: 1vw;
+    font-size: 1.6vw;
     color: var(--text-muted);
     padding: 0.25rem 0.5rem;
     border: 1px solid var(--border-color);
@@ -128,6 +154,228 @@
     color: var(--text-secondary);
 }
 
+/* 유형 고르기 (대기 화면) — 노래 2칸 + 나머지 6칸 = 4 x 2.
+   크기는 16:9 기준 1vw 를 높이로도 제한한다 — 전체화면이 아닌 낮은 창에서도 꼬리와 겹치지 않게 */
+.pb-choose {
+    --pb-u: min(1vw, 1.778vh);
+}
+
+.pb-choose .pb-big {
+    font-size: calc(var(--pb-u) * 5);
+}
+
+.pb-choose .pb-sub {
+    font-size: calc(var(--pb-u) * 2);
+}
+
+.pb-choose:has(.pb-types:not([hidden])) .pb-big,
+.pb-choose:has(.pb-detail:not([hidden])) .pb-big {
+    font-size: calc(var(--pb-u) * 3.4);
+}
+
+.pb-choose .pb-fullscreen {
+    position: absolute;
+    right: 3vw;
+    bottom: 1.5vh;
+    margin: 0;
+}
+
+.pb-types {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--pb-u);
+    width: 100%;
+}
+
+.pb-type,
+.pb-option,
+.pb-back {
+    border-radius: 1rem;
+    border: 2px solid var(--border-color);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+}
+
+.pb-type {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--pb-u) * 0.8);
+    padding: calc(var(--pb-u) * 1.2);
+    text-align: left;
+}
+
+.pb-type.wide {
+    grid-column: span 2;
+}
+
+.pb-type:hover:enabled,
+.pb-type:focus-visible,
+.pb-option:hover:enabled,
+.pb-option:focus-visible,
+.pb-back:hover,
+.pb-back:focus-visible {
+    border-color: var(--warning);
+    background: var(--bg-elevated);
+    outline: none;
+}
+
+.pb-type:disabled,
+.pb-option:disabled,
+.pb-type-subs .empty {
+    opacity: 0.35;
+}
+
+.pb-type:disabled,
+.pb-option:disabled {
+    cursor: default;
+}
+
+.pb-type-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: calc(var(--pb-u) * 2.4);
+    font-weight: 800;
+}
+
+.pb-type-head b,
+.pb-option b {
+    color: var(--warning);
+}
+
+/* 안내 문구와 상세 유형을 같은 칸에 겹쳐 둔다 — 마우스를 올려도 카드 크기가 바뀌지 않게 */
+.pb-type-body {
+    display: grid;
+    flex: 1;
+}
+
+.pb-type-guide,
+.pb-type-subs {
+    grid-area: 1 / 1;
+    transition: opacity 0.2s;
+}
+
+.pb-type-guide {
+    color: var(--text-secondary);
+    font-size: calc(var(--pb-u) * 1.7);
+    line-height: 1.4;
+    word-break: keep-all;
+}
+
+.pb-type-subs {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: calc(var(--pb-u) * 0.5);
+    opacity: 0;
+}
+
+.pb-type.has-subs:hover .pb-type-guide,
+.pb-type.has-subs:focus-visible .pb-type-guide {
+    opacity: 0;
+}
+
+.pb-type.has-subs:hover .pb-type-subs,
+.pb-type.has-subs:focus-visible .pb-type-subs {
+    opacity: 1;
+}
+
+.pb-type-subs span {
+    padding: calc(var(--pb-u) * 0.2) calc(var(--pb-u) * 0.6);
+    border-radius: 0.5rem;
+    background: var(--bg-base);
+    color: var(--text-secondary);
+    font-size: calc(var(--pb-u) * 1.4);
+    white-space: nowrap;
+}
+
+.pb-type-subs b {
+    color: var(--text-primary);
+}
+
+/* 유형을 고르는 팀 — 제목 앞 이름표, 아직 모르면 팀부터 고르는 버튼 */
+.pb-chooser {
+    display: inline-block;
+    margin-right: 0.35em;
+    padding: 0 0.4em;
+    border-radius: 0.2em;
+    color: var(--text-on-gradient);
+}
+
+.pb-chooser.a,
+.pb-pick-team.a {
+    background: var(--info);
+}
+
+.pb-chooser.b,
+.pb-pick-team.b {
+    background: var(--pink);
+}
+
+.pb-pick-teams {
+    display: flex;
+    justify-content: center;
+    gap: calc(var(--pb-u) * 3);
+}
+
+.pb-pick-team {
+    min-width: calc(var(--pb-u) * 26);
+    padding: calc(var(--pb-u) * 3) calc(var(--pb-u) * 2);
+    border: 0.3rem solid transparent;
+    border-radius: 1rem;
+    color: var(--text-on-gradient);
+    font-family: inherit;
+    font-size: calc(var(--pb-u) * 5);
+    font-weight: 800;
+    cursor: pointer;
+    transition: border-color 0.2s;
+}
+
+.pb-pick-team:hover,
+.pb-pick-team:focus-visible {
+    border-color: var(--warning);
+    outline: none;
+}
+
+/* 상세 유형 고르기 */
+.pb-detail {
+    width: 100%;
+}
+
+.pb-options {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: calc(var(--pb-u) * 1.2);
+}
+
+.pb-option {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--pb-u);
+    flex: 0 1 calc(var(--pb-u) * 22);
+    padding: calc(var(--pb-u) * 1.4) calc(var(--pb-u) * 1.6);
+    font-size: calc(var(--pb-u) * 2.2);
+    font-weight: 700;
+}
+
+.pb-option.all {
+    flex-basis: 100%;
+    justify-content: center;
+    border-color: var(--warning);
+}
+
+.pb-back {
+    --pb-u: min(1vw, 1.778vh);
+    margin-top: calc(var(--pb-u) * 1.6);
+    padding: calc(var(--pb-u) * 0.6) calc(var(--pb-u) * 2);
+    font-size: calc(var(--pb-u) * 1.8);
+}
+
 .pb-fullscreen {
     margin-top: 2vh;
     padding: 0.5rem 1rem;
@@ -144,12 +392,12 @@
     height: 100%;
 }
 
+/* 작은 사진도 자리에 꽉 차게 키운다(비율 유지) */
 .pb-img {
-    max-width: 100%;
-    max-height: 100%;
+    width: 100%;
+    height: 100%;
     min-height: 0;
     object-fit: contain;
-    border-radius: 1rem;
 }
 
 .pb-text {
@@ -202,14 +450,44 @@
     border: 1px solid var(--border-color);
 }
 
-/* 정답 공개 */
+/* 정답 공개 — 문제를 위에 작게 남긴다 */
+.pb-body > .pb-reveal {
+    --pb-u: min(1vw, 1.778vh);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 1.5vh;
+    height: 100%;
+}
+
+/* 글자가 먼저 자리를 잡고, 사진은 남는 높이 안에서만 */
+.pb-reveal > * {
+    flex: none;
+    max-width: 100%;
+}
+
+.pb-recap-img {
+    flex: 0 1 30vh;
+    min-height: 0;
+    object-fit: contain;
+}
+
+.pb-recap-text {
+    font-size: calc(var(--pb-u) * 3);
+    font-weight: 700;
+    color: var(--text-secondary);
+    white-space: pre-wrap;
+    word-break: keep-all;
+}
+
 .pb-lab {
     font-size: 2vw;
     color: var(--text-muted);
 }
 
 .pb-ans {
-    font-size: 8vw;
+    font-size: calc(var(--pb-u) * 7);
     font-weight: 800;
     line-height: 1.1;
     word-break: keep-all;
@@ -227,6 +505,10 @@
     font-weight: 800;
     background: var(--bg-elevated);
     color: var(--text-secondary);
+}
+
+.pb-who.won {
+    font-size: calc(var(--pb-u) * 5);
 }
 
 .pb-who.a {
@@ -270,6 +552,10 @@
 .pb-bt b {
     font-size: 12vw;
     line-height: 1;
+}
+
+.pb-bt small {
+    font-size: 2vw;
 }
 
 .pb-bt.a {
@@ -319,8 +605,21 @@
         font-size: 4vw;
     }
 
+    .pb-team small,
+    .pb-wins {
+        font-size: 2vw;
+    }
+
     .pb-ftr {
         font-size: 2.6vw;
+    }
+
+    .pb-choose {
+        --pb-u: 1.6vw;
+    }
+
+    .pb-types {
+        grid-template-columns: repeat(2, 1fr);
     }
 }
 

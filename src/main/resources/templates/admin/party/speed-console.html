@@ -10,7 +10,26 @@
     <main class="main-content">
         <div class="party-console" id="partySpeedConsole">
             <div class="pc-banner" id="pcBanner" hidden></div>
+            <div class="pc-banner" id="pcSaveWarn" hidden>진행 상황이 저장되지 않고 있습니다 — 게임은 계속되지만 앱을 끄면 이어 할 수 없습니다. 디스크 공간과 C:\party 폴더를 확인하세요.</div>
             <div class="pc-notice" id="pcNotice" role="status" hidden></div>
+
+            <!-- 출제자 화면: 노트북을 출제자에게 보여 줄 때. "콘솔에만" 이면 턴 시작 때 저절로 열리고 턴이 끝나면 닫힌다 -->
+            <div class="sp-big" id="spBig" hidden>
+                <div class="sp-big-top">
+                    <span id="spBigInfo"></span>
+                    <span class="sp-big-timer" id="spBigTimer">0:00</span>
+                </div>
+                <div class="sp-big-word" id="spBigWord"></div>
+                <div class="sp-big-bottom">
+                    <span id="spBigCount"></span>
+                    <div class="pc-row">
+                        <button type="button" class="pc-btn primary big" data-act="correct" id="spBigCorrect">정답 →</button>
+                        <button type="button" class="pc-btn big" data-act="pass" id="spBigPass">패스 ↓</button>
+                        <button type="button" class="pc-btn" data-act="undo" id="spBigUndo">되돌리기</button>
+                        <button type="button" class="pc-btn sm" id="spBigClose">닫기 (Esc)</button>
+                    </div>
+                </div>
+            </div>
 
             <section class="pc-card pc-head">
                 <div class="pc-head-info">
@@ -31,7 +50,7 @@
                         <div class="pc-row" id="spStartRow">
                             <button type="button" class="pc-btn team-a big" data-act="start" data-team="A" id="spStartA">▶ 시작</button>
                             <button type="button" class="pc-btn team-b big" data-act="start" data-team="B" id="spStartB">▶ 시작</button>
-                            <span class="pc-muted">팀마다 주제를 바꾸려면 시작 전에 설정을 저장하세요.</span>
+                            <span class="pc-muted">주제는 보드(TV)에서 클릭해 고르거나, 설정에서 바꿔 저장하세요. 단축키: → 정답, ↓ 패스</span>
                         </div>
 
                         <div id="spRun" hidden>
@@ -41,10 +60,13 @@
                                 <button type="button" class="pc-btn primary big" data-act="correct" id="spCorrect">정답</button>
                                 <button type="button" class="pc-btn big" data-act="pass" id="spPass">패스</button>
                                 <button type="button" class="pc-btn" data-act="undo" id="spUndo">되돌리기</button>
+                                <button type="button" class="pc-btn" id="spBigOpen">출제자 화면 (크게)</button>
                                 <button type="button" class="pc-btn danger sm" data-act="finish" id="spFinish"
                                         data-confirm="이 팀의 턴을 지금 끝낼까요?">턴 종료</button>
+                                <button type="button" class="pc-btn danger sm" data-act="cancel" data-cancel
+                                        data-confirm="이 팀의 턴을 없던 것으로 할까요? 정답·패스가 지워지고 이 팀이 처음부터 다시 합니다. 나온 제시어는 다시 안 나옵니다.">턴 취소</button>
                             </div>
-                            <div class="pc-status" id="spOverLine" hidden>시간 종료 — 제시어 멈춤, 정답·패스 잠김. [되돌리기]만 됩니다.</div>
+                            <div class="pc-status" id="spOverLine" hidden>턴 끝(시간이 다 됐거나 20문제를 다 풂) — 정답·패스 잠김. [되돌리기]만 됩니다.</div>
                             <div class="sp-counts">
                                 <div>정답<b id="spCountCorrect">0</b></div>
                                 <div>패스<b id="spCountPass">0</b></div>
@@ -64,8 +86,11 @@
                         </div>
                         <div class="pc-status" id="spFirstPick"></div>
                         <div class="pc-row">
+                            <button type="button" class="pc-btn" data-act="undo" id="spResultUndo">마지막 정답·패스 되돌리기</button>
                             <button type="button" class="pc-btn" data-act="rematch"
                                     data-confirm="결과를 비우고 다시 할까요? 이미 나온 제시어는 다시 안 나옵니다.">재대결</button>
+                            <button type="button" class="pc-btn" data-act="cancel" data-cancel
+                                    data-confirm="마지막 팀의 턴만 없던 것으로 할까요? 정답·패스가 지워지고 그 팀만 다시 합니다. 나온 제시어는 다시 안 나옵니다.">턴 취소</button>
                             <a class="pc-btn primary" href="/admin/party/console">본게임 콘솔로 →</a>
                         </div>
                     </section>
@@ -76,7 +101,7 @@
                     <section class="pc-card">
                         <h3>설정 <small class="pc-muted" id="spSetupLock"></small></h3>
                         <div class="sp-field">
-                            <span class="sp-label">주제 (여러 개 — 안 고르면 전체)</span>
+                            <span class="sp-label">주제 (여러 개 가능)</span>
                             <div class="pc-row sp-topics" id="spTopics"></div>
                         </div>
                         <div class="sp-field sp-limits">
@@ -101,7 +126,8 @@
                             <button type="button" class="pc-btn primary" id="spSave">설정 저장</button>
                             <span class="pc-muted" id="spDirty"></span>
                         </div>
-                        <div class="pc-muted">몸으로 모드면 [몸으로 어려움]·[임산부 출제자 제외] 제시어는 [패스]로 넘깁니다(패스 무제한).</div>
+                        <div class="pc-muted">몸으로 모드면 [몸으로 어려움]·[임산부 출제자 제외] 제시어는 [패스]로 넘깁니다. 패스도 20문제 안에 듭니다.</div>
+                        <div class="pc-muted">연습으로 해 봤다면 본게임 전에 [전부 초기화] — 연습 때 나온 제시어와 결과가 지워집니다.</div>
                         <div class="pc-row">
                             <button type="button" class="pc-btn danger sm" data-act="reset"
                                     data-confirm="스피드퀴즈를 전부 초기화할까요? 결과·설정·나온 제시어 기록이 모두 지워집니다.">전부 초기화</button>

@@ -4,10 +4,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.function.Supplier;
 
 /**
@@ -26,6 +30,7 @@ abstract class PartySnapshotHolder<T extends PartyVersioned> {
     private final Class<T> type;
     private final Supplier<T> fresh;
     private T state;
+    private boolean saveFailed;
 
     protected PartySnapshotHolder(ObjectMapper objectMapper, String stateFile, Class<T> type, Supplier<T> fresh) {
         this.objectMapper = objectMapper;
@@ -37,6 +42,25 @@ abstract class PartySnapshotHolder<T extends PartyVersioned> {
 
     public T get() {
         return state;
+    }
+
+    /** 마지막 저장이 실패했다 — 이대로 앱이 꺼지면 이어 할 수 없다. 콘솔이 알린다. */
+    boolean isSaveFailed() {
+        return saveFailed;
+    }
+
+    /** 지금 상태의 사본(되돌리기용). 저장 파일과 같은 JSON 으로 만든다. */
+    T copy() {
+        try {
+            return objectMapper.readValue(objectMapper.writeValueAsBytes(state), type);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** 되돌린 상태로 바꾼다. 저장은 부르는 쪽이 한다. */
+    void replace(T restored) {
+        state = restored;
     }
 
     private Path sibling(String suffix) {
@@ -103,14 +127,28 @@ abstract class PartySnapshotHolder<T extends PartyVersioned> {
         try {
             Files.createDirectories(file.getParent());
             Path temp = sibling(".tmp");
-            objectMapper.writeValue(temp.toFile(), state);
+            writeThrough(temp, objectMapper.writeValueAsBytes(state));
             try {
                 Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException e) {
                 Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
             }
+            saveFailed = false;
         } catch (IOException e) {
+            saveFailed = true;
             log.error("Party snapshot not saved: file={}", file, e);
+        }
+    }
+
+    /** 디스크까지 쓰고 돌아온다 — 바꿔치기 직후 전원이 나가도 빈 파일이 남지 않게. */
+    private static void writeThrough(Path target, byte[] content) throws IOException {
+        try (FileChannel channel = FileChannel.open(target, StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                StandardOpenOption.TRUNCATE_EXISTING)) {
+            ByteBuffer buffer = ByteBuffer.wrap(content);
+            while (buffer.hasRemaining()) {
+                channel.write(buffer);
+            }
+            channel.force(true);
         }
     }
 
@@ -128,8 +166,14 @@ abstract class PartySnapshotHolder<T extends PartyVersioned> {
             if (Files.exists(file)) {
                 Files.move(file, sibling(".bak-" + previousVersion), StandardCopyOption.REPLACE_EXISTING);
             }
+            // 바꿔치기에 실패해 남은 .tmp 도 옮긴다 — 두면 다시 켰을 때 지운 게임이 되살아난다
+            if (Files.exists(sibling(".tmp"))) {
+                Files.move(sibling(".tmp"), sibling(".bak-" + previousVersion + ".tmp"),
+                        StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException e) {
             log.error("Party snapshot not moved to backup: file={}", file, e);
+            save(); // 옮기지 못했으면 새 상태로 덮어 지운 게임이 되살아나지 않게 한다
         }
     }
 }

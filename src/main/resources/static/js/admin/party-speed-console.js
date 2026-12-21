@@ -15,23 +15,29 @@
     'use strict';
 
     const POLL_MS = 1000;
-    const NAMES_EVERY = 10;
+    const RUN_POLL_MS = 250;
+    const NAMES_MS = 10000;
+    const REQUEST_TIMEOUT_MS = 5000;
+    const NOTICE_MS = 4000;
     const BASE = '/admin/party/speed/';
-    const ALL = '전체';
     const MODE_LABEL = { TALK: '말로', BODY: '몸으로' };
-    const PHASE_LABEL = { WAIT: '대기', RUN: '진행 중', OVER: '시간 종료', RESULT: '두 팀 결과' };
+    const PHASE_LABEL = { WAIT: '대기', RUN: '진행 중', OVER: '턴 끝', RESULT: '두 팀 결과' };
 
     let state = null;
     let topics = null;
     let names = { A: '남팀', B: '여팀' };
     let busy = false;
     let loggedOut = false;
-    let pollCount = 0;
+    let namesAt = 0;
+    let noticeTimer = null;
+    let topicsKey = null;     // 지금 그려진 주제 칩
+    let audio = null;
     // 설정 초안 — 고치는 중이면 폴링이 덮어쓰지 않는다
     let draft = null;
     let dirty = false;
     // 초안을 고치기 시작할 때의 서버 설정 — 그 사이 다른 창이 바꿨으면 낡은 초안으로 덮어쓰지 않는다
     let draftBase = null;
+    let bigOpen = false;      // 출제자 화면(제시어만 크게)
 
     const $ = (id) => document.getElementById(id);
     const root = $('partySpeedConsole');
@@ -39,7 +45,7 @@
     // ---------- 통신 ----------
 
     async function request(method, path, body) {
-        const init = { method, headers: { Accept: 'application/json' } };
+        const init = { method, headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) };
         if (body) {
             init.headers['Content-Type'] = 'application/x-www-form-urlencoded;charset=UTF-8';
             init.body = body;
@@ -52,7 +58,7 @@
             return null;
         }
         const type = response.headers.get('content-type') || '';
-        if (response.redirected || !type.includes('application/json')) {
+        if (response.redirected || response.status === 401 || !type.includes('application/json')) {
             showLoggedOut();
             return null;
         }
@@ -63,8 +69,9 @@
     async function refreshState() {
         const data = await request('GET', BASE + 'console/state');
         if (!data || data.success === false) return;
-        state = data;
-        render();
+        if (state && data.board.version < state.board.version) return; // 늦게 도착한 옛 응답
+        setState(data);
+        if (!topics) loadTopics();
     }
 
     async function loadTopics() {
@@ -92,9 +99,9 @@
             if (!data) return false;
             if (data.success) {
                 hideNotice();
-                state = data.state;
+                setState(data.state, action === 'cancel');
                 if (data.topics) topics = data.topics;
-                render();
+                renderSetup();
                 return true;
             }
             showNotice(data.stale
@@ -107,11 +114,38 @@
         }
     }
 
+    /** 턴이 끝나는 순간 소리를 낸다 — 맞히는 사람은 TV 를 등지고 있어 끝난 줄 모른다. */
+    function setState(next, cancelled) {
+        const wasRunning = !!state && state.board.phase === 'RUN';
+        const running = next.board.phase === 'RUN';
+        // "콘솔에만" 이면 출제자가 노트북을 보므로 턴이 시작되면 크게 연다. 턴이 끝나면 닫아 결과·버튼을 보인다
+        if (!wasRunning && running && !next.setup.wordOnBoard) bigOpen = true;
+        if (!running) bigOpen = false;
+        state = next;
+        render();
+        if (wasRunning && !cancelled && ['OVER', 'RESULT'].includes(next.board.phase)) beep();
+    }
+
+    function beep() {
+        if (!audio) return;
+        [0, 0.3, 0.6].forEach((delay) => {
+            const tone = audio.createOscillator();
+            const gain = audio.createGain();
+            tone.type = 'square';
+            tone.frequency.value = 880;
+            gain.gain.value = 0.3;
+            tone.connect(gain).connect(audio.destination);
+            tone.start(audio.currentTime + delay);
+            tone.stop(audio.currentTime + delay + 0.2);
+        });
+    }
+
     // ---------- 그리기 ----------
 
     function render() {
         const board = state.board;
         const phase = board.phase;
+        $('pcSaveWarn').hidden = !state.saveFailed;
         $('spPhase').textContent = PHASE_LABEL[phase] || phase;
 
         renderTurn(board, phase);
@@ -127,38 +161,49 @@
         $('spTurnCard').hidden = phase === 'RESULT';
 
         const tv = state.setup.wordOnBoard ? 'TV 에 제시어 보임' : 'TV 에 제시어 숨김';
-        $('spTurnTitle').textContent = phase === 'WAIT' ? '턴 — 시작할 팀을 고르세요 · ' + tv
-            : running ? name(turnTeam) + ' 진행 중 · ' + MODE_LABEL[board.mode] + ' 설명 · ' + tv
-                : phase === 'OVER' ? name(turnTeam) + ' 턴 끝' : '턴';
+        $('spTurnTitle').textContent = phase === 'WAIT' ? (board.pickedTeam ? name(board.pickedTeam) + ' 차례 · ' : '턴 — 시작할 팀을 고르세요 · ') + topicLabel() + ' · ' + tv
+            : running ? name(turnTeam) + ' 진행 중 · ' + (board.wordTopic ? board.wordTopic + ' · ' : '') + MODE_LABEL[board.mode] + ' 설명 · ' + tv
+                : phase === 'OVER' ? name(turnTeam) + ' 턴 끝 · 다음 ' + topicLabel() : '턴';
 
         ['A', 'B'].forEach((team) => {
             const button = $('spStart' + team);
             const done = board.results[team].done;
             button.textContent = done ? name(team) + ' 끝남' : '▶ ' + name(team) + ' 시작 (' + board.limits[team] + '초)';
-            setEnabled(button, !running && !done);
+            // 보드에서 고른 주제는 고른 팀만 시작한다(서버도 거부한다)
+            setEnabled(button, !running && !done && state.setup.topics.length > 0
+                && (!state.topicTeam || state.topicTeam === team));
+        });
+        root.querySelectorAll('[data-cancel]').forEach((button) => {
+            button.textContent = '↶ ' + name(turnTeam) + ' 턴 취소·다시';
         });
         $('spStartRow').hidden = running;
 
         const showRun = running || phase === 'OVER';
         $('spRun').hidden = !showRun;
+        $('spBig').hidden = !(bigOpen && running);
         if (!showRun) return;
 
         const remaining = board.remainingSeconds || 0;
         $('spTimer').textContent = formatSeconds(remaining);
         $('spTimer').classList.toggle('warn', remaining <= 10);
-        $('spWord').textContent = running ? (state.word || '—') : '시간 종료';
+        $('spWord').textContent = board.countdown ? '준비 ' + board.countdown : running ? (state.word || '—') : '턴 끝';
         $('spWord').classList.toggle('over', !running);
         $('spOverLine').hidden = running;
 
-        setEnabled($('spCorrect'), running);
-        setEnabled($('spPass'), running);
+        setEnabled($('spCorrect'), running && !board.countdown);
+        setEnabled($('spPass'), running && !board.countdown);
         setEnabled($('spUndo'), state.canUndo);
+        setEnabled($('spBigCorrect'), running && !board.countdown);
+        setEnabled($('spBigPass'), running && !board.countdown);
+        setEnabled($('spBigUndo'), state.canUndo);
+        $('spBigOpen').hidden = !running;
         setEnabled($('spFinish'), running);
 
         const result = board.results[turnTeam];
+        renderBig(board, running, remaining, result);
         $('spCountCorrect').textContent = result.correct;
         $('spCountPass').textContent = result.pass;
-        $('spCountTotal').textContent = state.log.length;
+        $('spCountTotal').textContent = result.correct + result.pass;
 
         const list = $('spLog');
         list.replaceChildren();
@@ -170,17 +215,58 @@
         });
     }
 
+    function renderBig(board, running, remaining, result) {
+        $('spBig').hidden = !(bigOpen && running);
+        if ($('spBig').hidden) return;
+        $('spBigInfo').textContent = name(board.turnTeam) + ' · ' + (board.wordTopic ? board.wordTopic + ' · ' : '') + MODE_LABEL[board.mode];
+        $('spBigTimer').textContent = formatSeconds(remaining);
+        $('spBigTimer').classList.toggle('warn', remaining <= 10);
+        const word = $('spBigWord');
+        word.textContent = board.countdown ? '준비 ' + board.countdown : (state.word || '—');
+        word.classList.toggle('muted', !!board.countdown);
+        $('spBigCount').textContent = '정답 ' + result.correct + ' · 패스 ' + result.pass;
+    }
+
     function renderResult(board, phase) {
         $('spResultCard').hidden = phase !== 'RESULT';
         if (phase !== 'RESULT') return;
+        setEnabled($('spResultUndo'), state.canUndo);
         ['A', 'B'].forEach((team) => {
             $('spResName' + team).textContent = name(team) + ' · ' + board.limits[team] + '초';
             $('spResCorrect' + team).textContent = board.results[team].correct;
             $('spResPass' + team).textContent = '패스 ' + board.results[team].pass;
         });
         $('spFirstPick').textContent = board.firstPick
-            ? '첫 대분류 선택권: ' + name(board.firstPick)
+            ? '첫 유형 선택권: ' + name(board.firstPick)
             : '동점 — MC 재량(재대결 가능)';
+    }
+
+    /** 바뀐 것이 있을 때만 다시 만든다 — 누르는 사이에 버튼이 바뀌면 눌림이 사라진다. */
+    function renderTopics(locked) {
+        const entries = topics ? Object.entries(topics) : [];
+        const key = JSON.stringify([entries, [...draft.topics].sort(), locked]);
+        if (key === topicsKey) return;
+        topicsKey = key;
+        const box = $('spTopics');
+        box.replaceChildren();
+        entries.forEach(([topic, count]) => {
+            const on = draft.topics.has(topic);
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'pc-chip' + (on ? ' on' : '');
+            chip.textContent = topic + ' ' + count;
+            chip.disabled = locked || (count === 0 && !on);
+            chip.addEventListener('click', () => {
+                if (draft.topics.has(topic)) {
+                    draft.topics.delete(topic);
+                } else {
+                    draft.topics.add(topic);
+                }
+                draft.topicsChosen = true;
+                markDirty();
+            });
+            box.append(chip);
+        });
     }
 
     function renderSetup() {
@@ -188,29 +274,7 @@
         const locked = state.board.phase === 'RUN';
         $('spSetupLock').textContent = locked ? '(턴 진행 중엔 못 바꿈)' : '';
 
-        const box = $('spTopics');
-        box.replaceChildren();
-        const entries = topics ? Object.entries(topics) : [];
-        entries.forEach(([topic, count]) => {
-            const isAll = topic === ALL;
-            const on = isAll ? draft.topics.size === 0 : draft.topics.has(topic);
-            const chip = document.createElement('button');
-            chip.type = 'button';
-            chip.className = 'pc-chip' + (on ? ' on' : '');
-            chip.textContent = topic + ' ' + count;
-            chip.disabled = locked || (!isAll && count === 0 && !on);
-            chip.addEventListener('click', () => {
-                if (isAll) {
-                    draft.topics.clear();
-                } else if (draft.topics.has(topic)) {
-                    draft.topics.delete(topic);
-                } else {
-                    draft.topics.add(topic);
-                }
-                markDirty();
-            });
-            box.append(chip);
-        });
+        renderTopics(locked);
 
         ['A', 'B'].forEach((team) => {
             $('spLimitName' + team).textContent = name(team);
@@ -230,9 +294,16 @@
         $('spDirty').textContent = dirty ? '저장 안 됨' : '';
     }
 
+    function topicLabel() {
+        const chosen = state.setup.topics.join(', ');
+        if (!chosen || (!state.board.pickedTopic && state.topicTeam)) return '주제를 먼저 고르세요 (TV 에서)';
+        return state.board.pickedTopic ? '주제: ' + chosen : '주제: ' + chosen + ' (설정에서 고른 그대로)';
+    }
+
     function draftFrom(setup) {
         return {
             topics: new Set(setup.topics || []),
+            topicsChosen: false, // 주제 칩을 눌렀다 — 같은 주제여도 다시 고른 것으로 저장한다
             limits: { A: setup.limitSeconds.A, B: setup.limitSeconds.B },
             mode: setup.mode,
             wordOnBoard: setup.wordOnBoard
@@ -241,11 +312,11 @@
 
     /** 설정 비교용. 주제 순서는 재시작 뒤 바뀔 수 있어 정렬한다. */
     function setupKey(setup) {
-        return JSON.stringify(Object.assign({}, setup, { topics: [...(setup.topics || [])].sort() }));
+        return JSON.stringify(Object.assign({}, setup, { topics: draft && draft.topicsChosen ? [...(setup.topics || [])].sort() : null }));
     }
 
     function markDirty() {
-        if (!dirty) draftBase = setupKey(state.setup);
+        if (!dirty) draftBase = state.setup;
         dirty = true;
         renderSetup();
     }
@@ -256,7 +327,7 @@
             showNotice('바꾼 설정이 없습니다');
             return true;
         }
-        if (setupKey(state.setup) !== draftBase) {
+        if (setupKey(state.setup) !== setupKey(draftBase)) {
             dirty = false;
             draft = draftFrom(state.setup);
             renderSetup();
@@ -264,7 +335,9 @@
             return false;
         }
         const body = new URLSearchParams();
-        draft.topics.forEach((topic) => body.append('topic', topic));
+        // 주제를 안 건드렸으면 지금 주제 그대로 — 그 사이 TV 에서 고른 주제를 지우지 않는다
+        (draft.topicsChosen ? [...draft.topics] : state.setup.topics).forEach((topic) => body.append('topic', topic));
+        body.set('topicsChosen', String(draft.topicsChosen));
         body.set('limitA', $('spLimitA').value);
         body.set('limitB', $('spLimitB').value);
         body.set('mode', draft.mode);
@@ -305,6 +378,8 @@
     function showNotice(message) {
         $('pcNotice').textContent = message;
         $('pcNotice').hidden = false;
+        clearTimeout(noticeTimer);
+        noticeTimer = setTimeout(hideNotice, NOTICE_MS);
     }
 
     function hideNotice() {
@@ -324,7 +399,7 @@
         text.textContent = '로그아웃됨 (세션 만료 또는 앱 재시작) — ';
         const link = document.createElement('a');
         link.textContent = '다시 로그인';
-        link.href = '/auth/login';
+        link.href = '/auth/login?redirect=/admin/party/speed';
         banner.replaceChildren(text, link);
         banner.hidden = false;
         setBusy(false);
@@ -371,13 +446,52 @@
         });
     });
     $('spSave').addEventListener('click', saveSetup);
+    $('spBigOpen').addEventListener('click', () => {
+        bigOpen = true;
+        render();
+    });
+    $('spBigClose').addEventListener('click', () => {
+        bigOpen = false;
+        render();
+    });
 
-    loadNames();
-    refreshState().then(loadTopics);
-    setInterval(() => {
-        if (busy || loggedOut) return;
-        pollCount++;
-        if (pollCount % NAMES_EVERY === 0) loadNames();
-        refreshState();
-    }, POLL_MS);
+    // 소리는 이 창을 한 번 누른 뒤에만 낼 수 있다(브라우저 규칙)
+    document.addEventListener('pointerdown', () => {
+        if (!audio && window.AudioContext) audio = new AudioContext();
+        if (audio && audio.state === 'suspended') audio.resume();
+    });
+    // → 정답 · ↓ 패스 · Esc 출제자 화면 닫기
+    document.addEventListener('keydown', (event) => {
+        if (event.code === 'Escape' && bigOpen) {
+            bigOpen = false;
+            render();
+            return;
+        }
+        const button = event.code === 'ArrowRight' ? $('spCorrect') : event.code === 'ArrowDown' ? $('spPass') : null;
+        if (!button || event.target.closest('input, select, textarea') || !state || state.board.phase !== 'RUN') return;
+        event.preventDefault();
+        if (!event.repeat && !button.disabled) button.click();
+    });
+    document.querySelectorAll('.sidebar a').forEach((link) => {
+        link.addEventListener('click', (event) => {
+            const logout = link.classList.contains('logout-btn');
+            if (!window.confirm(logout ? '로그아웃할까요? 콘솔과 TV 화면이 함께 멈춥니다.' : '콘솔을 떠날까요?')) event.preventDefault();
+        });
+    });
+    // 로그인이 끝나도 로그인 화면으로 옮기지 않는다 — 위쪽 안내(로그아웃됨)로 알린다
+    SessionManager.handleSessionInvalidated = showLoggedOut;
+
+    (async function loop() {
+        try {
+            if (!busy && !loggedOut) {
+                if (Date.now() - namesAt >= NAMES_MS) {
+                    namesAt = Date.now();
+                    loadNames();
+                }
+                await refreshState();
+            }
+        } finally {
+            setTimeout(loop, state && state.board.phase === 'RUN' ? RUN_POLL_MS : POLL_MS);
+        }
+    })();
 })();

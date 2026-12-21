@@ -41,8 +41,17 @@ public class PartySpeedController {
                                      @RequestParam(required = false) List<String> topic,
                                      @RequestParam int limitA, @RequestParam int limitB,
                                      @RequestParam PartySpeedMode mode,
-                                     @RequestParam boolean wordOnBoard) {
-        return act(version, () -> speedService.configure(topic, limitA, limitB, mode, wordOnBoard));
+                                     @RequestParam boolean wordOnBoard,
+                                     @RequestParam(defaultValue = "false") boolean topicsChosen) {
+        return act(version, () -> speedService.configure(topic, limitA, limitB, mode, wordOnBoard, topicsChosen));
+    }
+
+    /** 보드(TV)에서 주제를 고른다. 응답은 보드 상태 — 제시어가 없다. */
+    @PostMapping("/board/pick")
+    public Map<String, Object> pickFromBoard(@RequestParam long version, @RequestParam PartyTeam team,
+                                             @RequestParam String topic) {
+        PartySpeedConsoleView state = speedService.apply(version, () -> speedService.pickTopic(team, topic));
+        return Map.of("success", true, "state", state.board());
     }
 
     @PostMapping("/start")
@@ -68,6 +77,12 @@ public class PartySpeedController {
     @PostMapping("/finish")
     public Map<String, Object> finish(@RequestParam long version) {
         return act(version, speedService::finish);
+    }
+
+    /** 마지막 턴을 없던 것으로 하고 그 팀이 다시 할 수 있게 한다(잘못 누른 시작, 한 팀만 다시). */
+    @PostMapping("/cancel")
+    public Map<String, Object> cancel(@RequestParam long version) {
+        return act(version, speedService::cancelTurn);
     }
 
     @PostMapping("/rematch")

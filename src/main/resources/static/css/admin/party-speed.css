@@ -177,6 +177,21 @@
     color: var(--text-muted);
 }
 
+.sb-word.passed {
+    color: var(--text-muted);
+}
+
+/* "콘솔에만" 일 때 방금 지나간 제시어의 정답·패스 표시 */
+.sb-last {
+    font-size: 3vw;
+    font-weight: 700;
+    color: var(--success-color);
+}
+
+.sb-last.passed {
+    color: var(--text-muted);
+}
+
 .sb-count {
     display: flex;
     gap: 4vw;
@@ -192,6 +207,61 @@
 .sb-count b {
     font-size: 4vw;
     color: var(--text-primary);
+}
+
+/* ---------- 출제자 화면(노트북) — 제시어만 크게 ---------- */
+.sp-big {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 1rem;
+    padding: 1.5rem 2rem;
+    background: var(--bg-base);
+    color: var(--text-primary);
+}
+
+.sp-big[hidden] {
+    display: none;
+}
+
+.sp-big-top,
+.sp-big-bottom {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    color: var(--text-secondary);
+    font-size: 1.25rem;
+}
+
+.sp-big-timer {
+    font-size: 3rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+}
+
+.sp-big-timer.warn {
+    color: var(--danger-color);
+}
+
+.sp-big-word {
+    display: grid;
+    place-items: center;
+    text-align: center;
+    font-size: min(13vw, 30vh);
+    font-weight: 800;
+    line-height: 1.1;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+.sp-big-word.muted {
+    font-size: min(7vw, 15vh);
+    color: var(--text-muted);
 }
 
 /* ========================================
@@ -228,6 +298,18 @@
     .sb-count {
         font-size: 3vw;
     }
+
+    .sb-last {
+        font-size: 4.5vw;
+    }
+
+    .sp-big {
+        padding: 1rem;
+    }
+
+    .sp-big-timer {
+        font-size: 2.25rem;
+    }
 }
 
 /* ========================================
@@ -252,5 +334,14 @@
 
     .sb-count {
         font-size: 4vw;
+    }
+
+    .sp-big-top,
+    .sp-big-bottom {
+        font-size: 1rem;
+    }
+
+    .sp-big-timer {
+        font-size: 1.75rem;
     }
 }

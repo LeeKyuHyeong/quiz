@@ -13,19 +13,30 @@
     </header>
 
     <main class="pb-body">
-        <section class="pb-wait" id="sbWait">
-            <div class="pb-big">스피드퀴즈</div>
+        <!-- 주제 고르기: 시작 전, 첫 팀이 끝난 뒤 -->
+        <section class="pb-wait pb-choose" id="sbWait">
+            <div class="pb-big" id="sbWaitTitle">스피드퀴즈</div>
             <div class="pb-sub" id="sbWaitSub"></div>
+            <div class="pb-pick-teams" id="sbPickTeams" hidden>
+                <button type="button" class="pb-pick-team a" data-team="A">남팀</button>
+                <button type="button" class="pb-pick-team b" data-team="B">여팀</button>
+            </div>
+            <div class="pb-detail" id="sbTopicBox" hidden>
+                <div class="pb-options" id="sbTopics"></div>
+            </div>
+            <button type="button" class="pb-back" id="sbBack" hidden>← 뒤로</button>
             <button type="button" class="pb-fullscreen" id="sbFullscreen">전체화면</button>
         </section>
 
-        <section class="sb-run" id="sbRun" hidden>
+        <section class="sb-run pb-choose" id="sbRun" hidden>
             <div class="sb-time" id="sbTime">0:00</div>
+            <div class="sb-last" id="sbLast" hidden></div>
             <div class="sb-word" id="sbWord"></div>
             <div class="sb-count">
                 <div>정답<b id="sbCorrect">0</b></div>
                 <div>패스<b id="sbPass">0</b></div>
             </div>
+            <button type="button" class="pb-back" id="sbNextTeam" hidden>다음 팀 유형 고르기 →</button>
         </section>
 
         <section class="pb-scoreboard" id="sbResult" hidden>
@@ -35,6 +46,7 @@
                 <div class="pb-bt b" id="sbBigB"><span id="sbBigNameB">여팀</span><b id="sbBigCorrectB">0</b></div>
             </div>
             <div class="pb-final" id="sbFirstPick"></div>
+            <a class="pb-back" href="/admin/party/board">본게임 화면으로 →</a>
         </section>
     </main>
 

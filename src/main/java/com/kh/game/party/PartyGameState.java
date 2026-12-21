@@ -30,7 +30,14 @@ public class PartyGameState implements PartyVersioned {
     /** 연습경기 중인가. 보드 표시용 — 규칙·점수 계산은 본게임과 같다. */
     private boolean practice;
     private Map<PartyTeam, String> teamNames = defaultTeamNames();
+    /** 맞힌 수 = 탈출한 사람 수. 0 ~ 팀 인원. */
     private Map<PartyTeam, Integer> scores = zeroScores();
+    private Map<PartyTeam, Integer> teamSizes = defaultTeamSizes();
+    /** 이긴 판 수. 전원 탈출하면 1승이고 scores 는 다음 판을 위해 0 으로 돌아간다. */
+    private Map<PartyTeam, Integer> wins = zeroScores();
+
+    /** 다음 유형을 고를 팀. 아직 정한 적이 없으면 null — 그때는 스피드퀴즈에서 이긴 팀이 고른다. */
+    private PartyTeam chooser;
 
     private Question question;
     private int hintsOpened;
@@ -54,7 +61,14 @@ public class PartyGameState implements PartyVersioned {
         return names;
     }
 
-    private static Map<PartyTeam, Integer> zeroScores() {
+    private static Map<PartyTeam, Integer> defaultTeamSizes() {
+        Map<PartyTeam, Integer> sizes = new EnumMap<>(PartyTeam.class);
+        sizes.put(PartyTeam.A, 8);
+        sizes.put(PartyTeam.B, 8);
+        return sizes;
+    }
+
+    static Map<PartyTeam, Integer> zeroScores() {
         Map<PartyTeam, Integer> scores = new EnumMap<>(PartyTeam.class);
         scores.put(PartyTeam.A, 0);
         scores.put(PartyTeam.B, 0);
@@ -71,6 +85,8 @@ public class PartyGameState implements PartyVersioned {
         private Long songId;
         private String category;
         private String subCategory;
+        /** 뽑을 때 고른 중분류 — 전체나 보드 묶음(PartyBoardSub)일 수 있다. */
+        private String pickedSub;
         private PartyPresentation presentation;
         private String answer;
         private String aliases;
@@ -91,6 +107,8 @@ public class PartyGameState implements PartyVersioned {
     @AllArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class HistoryEntry {
+        /** 몇 판째였나. 이 값이 없던 저장 파일이면 0. */
+        private int set;
         private int round;
         private String category;
         private String subCategory;

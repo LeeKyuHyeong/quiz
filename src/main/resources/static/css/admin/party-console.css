@@ -22,7 +22,8 @@
 
 .pc-main,
 .pc-side {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 1rem;
     min-width: 0;
 }
@@ -76,11 +77,53 @@
     text-decoration: underline;
 }
 
+/* 화면 위에 떠 있다 — 알림이 떠도 아래 버튼이 밀리지 않게 */
 .pc-notice {
+    position: fixed;
+    top: 1rem;
+    left: 50%;
+    z-index: 5000;
+    max-width: 90%;
+    transform: translateX(-50%);
+    box-shadow: var(--shadow-lg);
     padding: 0.75rem 1rem;
     border-radius: 0.5rem;
     background: var(--badge-warning-bg);
     color: var(--badge-warning-text);
+}
+
+.pc-volume {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.pc-volume input {
+    width: 5rem;
+}
+
+.pc-sub-break {
+    flex-basis: 100%;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+.pc-danger-zone {
+    margin-top: 0.75rem;
+}
+
+.pc-danger-zone summary {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.pc-hist .pc-hist-set {
+    justify-content: center;
+    color: var(--text-muted);
+    font-weight: 700;
 }
 
 /* 헤더 · 점수 */
@@ -313,10 +356,23 @@ button.pc-chip {
     font-size: 0.85rem;
 }
 
-/* 제시 */
+/* 제시 — 영상·사진 옆에 힌트. 좁으면 아래로 */
+.pc-present {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: flex-start;
+}
+
+.pc-media {
+    flex: 1 1 18rem;
+    max-width: 100%;
+    min-width: 0;
+}
+
 .pc-player {
     width: 100%;
-    max-width: 30rem;
+    max-width: 22.5rem;
     aspect-ratio: 16 / 9;
     background: var(--bg-muted);
     border-radius: 0.5rem;
@@ -353,8 +409,8 @@ button.pc-chip {
 
 .pc-hints {
     display: grid;
+    flex: 1 1 18rem;
     gap: 0.5rem;
-    margin-top: 0.75rem;
 }
 
 .pc-hint {
@@ -393,7 +449,37 @@ button.pc-chip {
 }
 
 .pc-sub-actions {
-    justify-content: flex-end;
+    justify-content: space-between;
+}
+
+/* 조작 줄 — 본문 열 맨 아래에 있고, 열이 화면보다 길면 화면 아래에 붙는다 */
+.pc-dock {
+    position: sticky;
+    bottom: 0;
+    z-index: 100;
+    padding: 0.75rem 1.25rem;
+    border-color: var(--primary-color);
+}
+
+.pc-dock > * + *,
+.pc-dock .pc-row {
+    margin-top: 0.5rem;
+}
+
+.pc-dock-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+
+.pc-dock-head .pc-row {
+    margin: 0 0 0 auto;
+}
+
+.pc-dock-answer {
+    font-size: 1.5rem;
+    word-break: keep-all;
 }
 
 /* 이력 · 설정 */
@@ -411,6 +497,35 @@ button.pc-chip {
     border: 1px solid var(--input-border);
     background: var(--input-bg);
     color: var(--text-primary);
+}
+
+.pc-chooser {
+    margin: 0 0 0.75rem;
+}
+
+.pc-wins {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.pc-wins + .pc-row {
+    margin: 0 0 0.75rem;
+}
+
+.pc-size {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+}
+
+.pc-size input {
+    flex: 1;
+    width: 100%;
 }
 
 .pc-names button {
@@ -457,6 +572,10 @@ button.pc-chip {
 [data-theme="dark"] .pc-card {
     background: var(--bg-surface);
     border-color: var(--border-color);
+}
+
+[data-theme="dark"] .pc-dock {
+    border-color: var(--primary-color);
 }
 
 [data-theme="dark"] .pc-btn,
@@ -528,7 +647,7 @@ button.pc-chip {
 
     .pc-score {
         width: 100%;
-        justify-content: space-between;
+        flex-direction: column;
         gap: 0.5rem;
     }
 
@@ -548,6 +667,15 @@ button.pc-chip {
 
     .pc-answer {
         font-size: 1.5rem;
+    }
+
+    .pc-dock .pc-btn {
+        flex: 1 1 30%;
+        padding: 0.5rem;
+    }
+
+    .pc-dock-head .pc-row {
+        width: 100%;
     }
 
     .pc-dl {

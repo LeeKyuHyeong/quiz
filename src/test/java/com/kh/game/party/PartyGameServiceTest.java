@@ -38,6 +38,8 @@ class PartyGameServiceTest {
     @Autowired
     private PartyGameService service;
     @Autowired
+    private PartySpeedQuizService speedService;
+    @Autowired
     private PartyItemRepository partyItemRepository;
     @Autowired
     private PartySongRepository partySongRepository;
@@ -58,6 +60,8 @@ class PartyGameServiceTest {
     @BeforeEach
     void setUp() {
         service.newGame();
+        service.setTeams("남팀", "여팀", 8, 8); // 이름·인원은 새 게임에도 남는 설정이라 앞 테스트 값을 되돌린다
+        speedService.reset(); // 첫 유형을 고를 팀이 스피드퀴즈 결과에서 온다
     }
 
     // ---------- 준비 ----------
@@ -281,6 +285,457 @@ class PartyGameServiceTest {
         assertThat(PartySongBand.of(2024).label()).isEqualTo("2020~2024");
         assertThat(PartySongBand.of(2025).label()).isEqualTo("2025~");
         assertThat(PartySongBand.of(2031).label()).isEqualTo("2025~");
+    }
+
+    @Test
+    @DisplayName("[정상] 보드에서 고를 유형은 게임·애니를 묶고 인물은 전체만 — 콘솔에는 원래 중분류도 있다")
+    void boardTypesAreGrouped() {
+        garen();
+        save(item(PartyCategory.GAME, "오버워치", PartyPresentation.AUDIO, "한조"));
+        save(item(PartyCategory.GAME, "게임 맞히기", PartyPresentation.AUDIO, "테트리스"));
+        save(item(PartyCategory.ANIME, "국내", PartyPresentation.AUDIO, "둘리"));
+        save(item(PartyCategory.ANIME, "일본 · 액션·소년", PartyPresentation.AUDIO, "나루토"));
+        save(item(PartyCategory.ANIME, "일본 · 국민 애니", PartyPresentation.AUDIO, "짱구"));
+        PartyItem person = item(PartyCategory.PERSON, "배우·아이돌", PartyPresentation.TEXT, "아이유");
+        save(person);
+
+        Map<String, Map<String, Integer>> types = service.boardTypes();
+        assertThat(types.get("GAME")).containsOnly(Map.entry(PartyGameService.ALL, 3),
+                Map.entry("캐릭터 맞히기", 2), Map.entry("게임 맞히기", 1));
+        assertThat(types.get("ANIME")).containsOnly(Map.entry(PartyGameService.ALL, 3),
+                Map.entry("국내", 1), Map.entry("일본", 2));
+        assertThat(types.get("PERSON")).containsOnly(Map.entry(PartyGameService.ALL, 1));
+        assertThat(types.get(PartyGameService.SONG)).containsKey("2010~2014");
+
+        assertThat(service.remaining().get("GAME")).containsEntry("리그 오브 레전드", 1)
+                .containsEntry("캐릭터 맞히기", 2).containsEntry(PartyGameService.ALL, 3);
+    }
+
+    @Test
+    @DisplayName("[정상] 묶음으로 뽑으면 그 안에서만 나오고, 보드에는 고른 유형만 보인다(게임 이름은 안 보임)")
+    void picksByBoardGroup() {
+        garen();
+        save(item(PartyCategory.GAME, "게임 맞히기", PartyPresentation.AUDIO, "테트리스"));
+
+        for (int i = 0; i < 20; i++) {
+            service.pick(PartyCategory.GAME, "캐릭터 맞히기");
+            assertThat(service.consoleView().card().answer()).isEqualTo("가렌");
+        }
+        assertThat(service.consoleView().card().pickedSub()).isEqualTo("캐릭터 맞히기");
+        assertThat(service.consoleView().card().subCategory()).isEqualTo("리그 오브 레전드");
+        assertThat(service.boardView().phase()).isEqualTo("WAIT");
+        assertThat(service.boardView().pick()).isEqualTo(new PartyBoardView.Pick("GAME", "캐릭터 맞히기"));
+
+        // 콘솔에서 게임 하나를 콕 집어 뽑아도 보드에는 묶음 이름만
+        service.pick(PartyCategory.GAME, "리그 오브 레전드");
+        assertThat(service.boardView().pick()).isEqualTo(new PartyBoardView.Pick("GAME", "캐릭터 맞히기"));
+        service.show();
+        assertThat(service.boardView().pick()).isNull();
+        assertThat(service.boardView().item().subCategory()).isEqualTo("캐릭터 맞히기");
+    }
+
+    @Test
+    @DisplayName("[정상] 뽑은 뒤 유형 다시 고르기 — 대기로 돌아가고 뽑은 문제는 다시 나올 수 있다")
+    void backToChoosingReleasesPicked() {
+        text("초성 · 과자", "포카칩");
+        service.pick(PartyCategory.QUIZ, PartyGameService.ALL);
+        assertThat(service.boardView().pick()).isEqualTo(new PartyBoardView.Pick("QUIZ", PartyGameService.ALL));
+
+        service.backToWait();
+
+        assertThat(service.consoleView().phase()).isEqualTo("WAIT");
+        assertThat(service.consoleView().card()).isNull();
+        assertThat(service.boardView().pick()).isNull();
+        assertThat(service.remaining().get("QUIZ")).containsEntry(PartyGameService.ALL, 1);
+    }
+
+    /** 과자 문제 하나를 내서 맞힌다. 정답 공개 화면에서 멈춘다. */
+    private void solve(PartyTeam team) {
+        showQuiz("초성 · 과자");
+        service.correct(team);
+    }
+
+    private void snacks(int count) {
+        for (int i = 1; i <= count; i++) {
+            text("초성 · 과자", "과자" + i);
+        }
+    }
+
+    @Test
+    @DisplayName("[선택권] 맞힌 팀이 이어서 고르고, 못 맞힌 라운드는 직전에 안 고른 팀이 고른다")
+    void chooserFollowsResult() {
+        snacks(5);
+        assertThat(service.boardView().chooser()).isNull();
+
+        showQuiz("초성 · 과자");
+        service.miss();
+        service.next();
+        // 처음부터 정한 적이 없으면 못 맞혀도 모른다
+        assertThat(service.boardView().chooser()).isNull();
+
+        service.setChooser(PartyTeam.A);
+        assertThat(service.boardView().chooser()).isEqualTo("A");
+        showQuiz("초성 · 과자");
+        assertThat(service.boardView().chooser()).isEqualTo("A");
+        service.miss();
+        assertThat(service.boardView().chooser()).isEqualTo("B");
+        service.next();
+
+        solve(PartyTeam.B);
+        service.next();
+        assertThat(service.boardView().chooser()).isEqualTo("B");
+        solve(PartyTeam.A);
+        service.next();
+        assertThat(service.boardView().chooser()).isEqualTo("A");
+
+        // 거둔 문제는 라운드가 아니다 — 같은 팀이 다시 고른다
+        showQuiz("초성 · 과자");
+        service.cancelShow();
+        assertThat(service.boardView().chooser()).isEqualTo("A");
+
+        service.newGame(true);
+        assertThat(service.boardView().chooser()).isNull();
+    }
+
+    @Test
+    @DisplayName("[선택권] 첫 라운드는 스피드퀴즈에서 이긴 팀이 고르고, 못 맞히면 상대 팀으로 넘어간다")
+    void firstChooserIsSpeedWinner() {
+        snacks(2);
+        for (int i = 1; i <= 4; i++) {
+            save(item(PartyCategory.SPEED, "동물", PartyPresentation.TEXT, "동물" + i));
+        }
+        speedService.pickTopic(PartyTeam.A, "동물");
+        speedService.start(PartyTeam.A);
+        speedService.finish();
+        assertThat(service.boardView().chooser()).isNull();
+        speedService.pickTopic(PartyTeam.B, "동물");
+        speedService.start(PartyTeam.B);
+        speedService.correct();
+        speedService.finish();
+
+        assertThat(service.boardView().chooser()).isEqualTo("B");
+        showQuiz("초성 · 과자");
+        service.miss();
+        assertThat(service.boardView().chooser()).isEqualTo("A");
+    }
+
+    @Test
+    @DisplayName("[3판 2선승] 전원 탈출하면 1승이 오르고 두 팀 인원이 다시 차며, 먼저 2승 한 팀이 나오면 종료다")
+    void bestOfThree() {
+        snacks(8);
+        service.setTeams("에겐", "테토", 2, 3);
+
+        solve(PartyTeam.A);
+        assertThat(service.boardView().left()).containsEntry("A", 1).containsEntry("B", 3);
+        service.next();
+        solve(PartyTeam.B);
+        service.next();
+        solve(PartyTeam.A);
+        // 정답 공개 중에는 아직 승수가 그대로 — 잘못 눌렀으면 여기서 남은 인원을 고친다
+        assertThat(service.boardView().left()).containsEntry("A", 0);
+        assertThat(service.boardView().wins()).containsEntry("A", 0);
+        service.next();
+
+        assertThat(service.consoleView().phase()).isEqualTo("WAIT");
+        assertThat(service.boardView().wins()).containsEntry("A", 1).containsEntry("B", 0);
+        assertThat(service.boardView().left()).containsEntry("A", 2).containsEntry("B", 3);
+        assertThat(service.boardView().round()).isEqualTo(3);
+        assertThat(service.remaining().get("QUIZ")).containsEntry(PartyGameService.ALL, 5);
+
+        solve(PartyTeam.A);
+        service.next();
+        solve(PartyTeam.A);
+        service.next();
+        assertThat(service.consoleView().phase()).isEqualTo("END");
+        assertThat(service.consoleView().card()).isNull();
+        assertThat(service.boardView().wins()).containsEntry("A", 2).containsEntry("B", 0);
+
+        service.newGame(true);
+        assertThat(service.boardView().wins()).containsEntry("A", 0);
+        assertThat(service.boardView().left()).containsEntry("A", 2).containsEntry("B", 3);
+    }
+
+    @Test
+    @DisplayName("[3판 2선승] 정답 공개에서 [다음] 대신 남은 인원 보이기·종료를 눌러도 그 판의 승리는 반영된다")
+    void setWinIsCountedHoweverRevealIsLeft() {
+        snacks(4);
+        service.setTeams("에겐", "테토", 1, 1);
+
+        solve(PartyTeam.A);
+        service.showScores();
+        assertThat(service.consoleView().phase()).isEqualTo("SCORES");
+        assertThat(service.boardView().wins()).containsEntry("A", 1);
+        assertThat(service.boardView().left()).containsEntry("A", 1);
+        service.backToWait();
+
+        solve(PartyTeam.B);
+        service.end();
+        assertThat(service.consoleView().phase()).isEqualTo("END");
+        assertThat(service.boardView().wins()).containsEntry("A", 1).containsEntry("B", 1);
+
+        service.backToWait();
+        solve(PartyTeam.B);
+        service.showScores();
+        assertThat(service.consoleView().phase()).isEqualTo("END");
+        assertThat(service.boardView().wins()).containsEntry("B", 2);
+    }
+
+    @Test
+    @DisplayName("[3판 2선승] 정답 공개 중에 남은 인원을 되돌리면 승리로 세지 않는다 · 승수는 0~2 로 고칠 수 있다")
+    void fixesWrongWin() {
+        snacks(1);
+        service.setTeams("에겐", "테토", 1, 8);
+        solve(PartyTeam.A);
+        service.adjustScore(PartyTeam.A, -1);
+        service.next();
+        assertThat(service.consoleView().phase()).isEqualTo("WAIT");
+        assertThat(service.boardView().wins()).containsEntry("A", 0);
+
+        service.adjustWins(PartyTeam.A, -1);
+        assertThat(service.boardView().wins()).containsEntry("A", 0);
+        for (int i = 0; i < 3; i++) {
+            service.adjustWins(PartyTeam.B, 1);
+        }
+        assertThat(service.boardView().wins()).containsEntry("B", 2);
+    }
+
+    @Test
+    @DisplayName("[R-057] 마지막 1명을 ± 로 고쳐 다른 팀이 0명이 되면 그 팀의 승리로 세고, 다음 유형도 그 팀이 고른다")
+    void correctedLastEscapeCountsAsWin() {
+        snacks(2);
+        service.setTeams("에겐", "테토", 8, 1);
+        solve(PartyTeam.A); // 테토가 맞혔는데 잘못 눌렀다
+        service.adjustScore(PartyTeam.A, -1);
+        service.adjustScore(PartyTeam.B, 1);
+
+        service.next();
+
+        assertThat(service.boardView().wins()).containsEntry("A", 0).containsEntry("B", 1);
+        assertThat(service.boardView().left()).containsEntry("A", 8).containsEntry("B", 1);
+        assertThat(service.boardView().chooser()).isEqualTo("B");
+    }
+
+    @Test
+    @DisplayName("[R-057] 판정 말고 ± 나 팀 인원 변경으로 0명이 되면 문제를 더 낼 수 없고, [다음] 으로 그 판을 끝낸다")
+    void zeroLeftOutsideRevealEndsSet() {
+        snacks(3);
+        service.setTeams("에겐", "테토", 2, 2);
+        service.adjustScore(PartyTeam.A, 2);
+
+        assertThatThrownBy(() -> service.pick(PartyCategory.QUIZ, "초성 · 과자")).isInstanceOf(PartyGameException.class);
+        service.next();
+
+        assertThat(service.consoleView().phase()).isEqualTo("WAIT");
+        assertThat(service.boardView().wins()).containsEntry("A", 1);
+        assertThat(service.boardView().left()).containsEntry("A", 2).containsEntry("B", 2);
+
+        // 뽑아 둔 문제는 띄우지 못하고 다시 나올 수 있게 돌아간다
+        service.pick(PartyCategory.QUIZ, "초성 · 과자");
+        service.adjustScore(PartyTeam.B, 1);
+        service.setTeams("에겐", "테토", 2, 1);
+        assertThatThrownBy(() -> service.show()).isInstanceOf(PartyGameException.class);
+        service.next();
+        assertThat(service.boardView().wins()).containsEntry("B", 1);
+        assertThat(service.remaining().get("QUIZ")).containsEntry(PartyGameService.ALL, 3);
+    }
+
+    @Test
+    @DisplayName("[R-057] 전원 탈출한 정답 공개 중에는 [인원 초기화] 가 거부돼 승리가 사라지지 않는다")
+    void resetPeopleCannotEraseWin() {
+        snacks(1);
+        service.setTeams("에겐", "테토", 1, 8);
+        solve(PartyTeam.A);
+
+        assertThatThrownBy(() -> service.resetPeople()).isInstanceOf(PartyGameException.class);
+        service.next();
+
+        assertThat(service.boardView().wins()).containsEntry("A", 1);
+    }
+
+    @Test
+    @DisplayName("[R-059] 전부 초기화하면 스피드퀴즈 결과도 비워져 첫 선택권이 남지 않고, 이력 유지 새 게임은 그대로 둔다")
+    void fullResetClearsSpeedResult() {
+        for (int i = 1; i <= 4; i++) {
+            save(item(PartyCategory.SPEED, "동물", PartyPresentation.TEXT, "동물" + i));
+        }
+        speedService.pickTopic(PartyTeam.A, "동물");
+        speedService.start(PartyTeam.A);
+        speedService.correct();
+        speedService.finish();
+        speedService.pickTopic(PartyTeam.B, "동물");
+        speedService.start(PartyTeam.B);
+        speedService.finish();
+        service.newGame(true);
+        assertThat(service.boardView().chooser()).isEqualTo("A");
+
+        service.newGame(false);
+
+        assertThat(service.boardView().chooser()).isNull();
+        assertThat(speedService.boardView().phase()).isEqualTo("WAIT");
+    }
+
+    @Test
+    @DisplayName("[되돌리기] 잘못 누른 정답을 되돌리면 문제가 떠 있던 때로 가고, 인원·고르는 팀·이력이 함께 돌아온다")
+    void undoWrongJudgement() {
+        snacks(3);
+        service.setChooser(PartyTeam.B);
+        showQuiz("초성 · 과자");
+        long version = service.boardView().version();
+        assertThat(service.consoleView().undo()).isNull();
+
+        service.correct(PartyTeam.A);
+        assertThat(service.consoleView().undo()).isEqualTo("남팀 정답");
+        service.undo();
+
+        assertThat(service.consoleView().phase()).isEqualTo("SHOW");
+        assertThat(service.boardView().left()).containsEntry("A", 8);
+        assertThat(service.boardView().chooser()).isEqualTo("B");
+        assertThat(service.boardView().reveal()).isNull();
+        assertThat(service.consoleView().history()).isEmpty();
+        assertThat(service.boardView().version()).as("버전은 줄지 않는다").isGreaterThan(version + 1);
+
+        service.miss();
+        service.undo();
+        service.wrong(PartyTeam.A);
+        service.undo();
+        assertThat(service.boardView().wrongTeam()).isNull();
+        assertThatThrownBy(() -> service.undo()).isInstanceOf(PartyGameException.class);
+
+        service.correct(PartyTeam.B);
+        assertThat(service.boardView().left()).containsEntry("A", 8).containsEntry("B", 7);
+        assertThat(service.consoleView().history()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("[되돌리기] 판을 넘긴 뒤에도 거슬러 가고, 그 사이 뽑은 문제는 돌려놓는다. 다음 문제를 띄우면 더는 못 되돌린다")
+    void undoAfterSetIsOver() {
+        snacks(4);
+        service.setTeams("에겐", "테토", 1, 1);
+        solve(PartyTeam.A);
+        service.next();
+        assertThat(service.boardView().wins()).containsEntry("A", 1);
+        service.pick(PartyCategory.QUIZ, "초성 · 과자");
+
+        service.undo();
+        assertThat(service.consoleView().phase()).isEqualTo("REVEAL");
+        assertThat(service.boardView().wins()).containsEntry("A", 0);
+        assertThat(service.boardView().left()).containsEntry("A", 0);
+        assertThat(service.remaining().get("QUIZ")).containsEntry(PartyGameService.ALL, 3);
+        service.undo();
+        service.correct(PartyTeam.B);
+        service.next();
+        assertThat(service.boardView().wins()).containsEntry("A", 0).containsEntry("B", 1);
+
+        showQuiz("초성 · 과자");
+        assertThat(service.consoleView().undo()).isNull();
+    }
+
+    @Test
+    @DisplayName("[R-060] 승수를 고쳐 2승이 되면 종료 화면으로 가고, 두 팀이 함께 2승이 될 수 없다")
+    void adjustingWinsToTwoEndsGame() {
+        snacks(3);
+        service.adjustWins(PartyTeam.A, 1);
+        assertThat(service.consoleView().phase()).isEqualTo("WAIT");
+        service.adjustWins(PartyTeam.A, 1);
+        assertThat(service.consoleView().phase()).isEqualTo("END");
+        assertThatThrownBy(() -> service.adjustWins(PartyTeam.B, 1)).isInstanceOf(PartyGameException.class);
+
+        service.undo();
+        assertThat(service.consoleView().phase()).isEqualTo("WAIT");
+        assertThat(service.boardView().wins()).containsEntry("A", 1);
+
+        showQuiz("초성 · 과자"); // 문제가 떠 있으면 그 라운드를 마치고 끝난다
+        service.adjustWins(PartyTeam.A, 1);
+        assertThat(service.consoleView().phase()).isEqualTo("SHOW");
+        service.correct(PartyTeam.B);
+        service.next();
+        assertThat(service.consoleView().phase()).isEqualTo("END");
+        assertThat(service.boardView().wins()).containsEntry("A", 2).containsEntry("B", 0);
+    }
+
+    @Test
+    @DisplayName("[R-061] 최종 승리 뒤 대기로 돌아오면 마지막 1승도 거둔다 — 2승인 채로 문제를 더 내지 않는다")
+    void backFromFinalWinTakesBackLastWin() {
+        snacks(3);
+        service.setTeams("에겐", "테토", 1, 1);
+        service.adjustWins(PartyTeam.A, 1);
+        solve(PartyTeam.A);
+        service.next();
+        assertThat(service.consoleView().phase()).isEqualTo("END");
+
+        service.backToWait();
+        assertThat(service.boardView().wins()).containsEntry("A", 1);
+        assertThat(service.boardView().setWinner()).isEqualTo("A");
+        service.next();
+        assertThat(service.consoleView().phase()).isEqualTo("END");
+        assertThat(service.boardView().wins()).containsEntry("A", 2);
+    }
+
+    @Test
+    @DisplayName("[새 게임] 뽑기만 하고 안 띄운 문제는 이력에 남기지 않는다")
+    void newGameReleasesUnshownQuestion() {
+        snacks(2);
+        service.pick(PartyCategory.QUIZ, "초성 · 과자");
+        service.newGame(true);
+        assertThat(service.remaining().get("QUIZ")).containsEntry(PartyGameService.ALL, 2);
+    }
+
+    @Test
+    @DisplayName("[되돌리기] 재생 명령 번호와 연 힌트는 되돌리지 않는다 — 지난 재생 명령이 다시 실행되지 않게")
+    void undoKeepsPlayerAndHints() {
+        garen();
+        service.pick(PartyCategory.GAME, "리그 오브 레전드");
+        service.show();
+        service.wrong(PartyTeam.A);
+        service.openHint();
+        service.play();
+        service.pause();
+        long seq = service.boardView().player().seq();
+
+        service.undo();
+
+        assertThat(service.boardView().player().seq()).isEqualTo(seq);
+        assertThat(service.boardView().hints()).hasSize(1);
+        assertThat(service.boardView().wrongTeam()).isNull();
+    }
+
+    @Test
+    @DisplayName("[인원 초기화] 남은 인원만 처음으로 — 승수·라운드·낸 문제·팀 인원은 그대로다")
+    void resetsOnlyPeople() {
+        snacks(3);
+        service.setTeams("에겐", "테토", 4, 5);
+        solve(PartyTeam.A);
+        service.next();
+        service.adjustWins(PartyTeam.B, 1);
+
+        service.resetPeople();
+
+        assertThat(service.boardView().left()).containsEntry("A", 4).containsEntry("B", 5);
+        assertThat(service.boardView().wins()).containsEntry("B", 1);
+        assertThat(service.boardView().round()).isEqualTo(1);
+        assertThat(service.remaining().get("QUIZ")).containsEntry(PartyGameService.ALL, 2);
+    }
+
+    @Test
+    @DisplayName("[탈출] 남은 인원은 0명과 팀 인원 사이이고, 인원은 1~30명만 된다")
+    void leftStaysInRange() {
+        service.setTeams("에겐", "테토", 2, 8);
+        for (int i = 0; i < 5; i++) {
+            service.adjustScore(PartyTeam.A, 1);
+        }
+        assertThat(service.boardView().left()).containsEntry("A", 0);
+        service.adjustScore(PartyTeam.A, -1);
+        assertThat(service.boardView().left()).containsEntry("A", 1);
+        service.adjustScore(PartyTeam.B, -1);
+        assertThat(service.boardView().left()).containsEntry("B", 8);
+
+        assertThatThrownBy(() -> service.setTeams("에겐", "테토", 0, 8)).isInstanceOf(PartyInputException.class);
+        assertThatThrownBy(() -> service.setTeams("에겐", "테토", 8, 31)).isInstanceOf(PartyInputException.class);
+        assertThat(service.boardView().teamSizes()).containsEntry("A", 2).containsEntry("B", 8);
+
+        // 이름만 바꾸면 인원은 그대로
+        service.renameTeams("불꽃팀", "물결팀");
+        assertThat(service.boardView().teamSizes()).containsEntry("A", 2);
     }
 
     @Test
@@ -563,8 +1018,8 @@ class PartyGameServiceTest {
         service.show();
         service.openHint();
         String showing = objectMapper.writeValueAsString(service.boardView());
-        assertThat(showing).contains("리그 오브 레전드", "abcdefghijk", "탑 · 전사");
-        assertThat(showing).doesNotContain("가렌", "가랜", "챔피언 대사", "라이엇", "데마시아", "ㄱㄹ");
+        assertThat(showing).contains("캐릭터 맞히기", "abcdefghijk", "탑 · 전사");
+        assertThat(showing).doesNotContain("리그 오브 레전드", "가렌", "가랜", "챔피언 대사", "라이엇", "데마시아", "ㄱㄹ");
         assertThat(service.boardView().reveal()).isNull();
 
         assertThat(service.consoleView().card().answer()).isEqualTo("가렌");
@@ -857,7 +1312,7 @@ class PartyGameServiceTest {
 
     private PartyGameService serviceOn(Path file) {
         return new PartyGameService(partyItemRepository, partySongRepository, songAnswerRepository,
-                new PartyGameHolder(objectMapper, file.toString()), new PartyImageStore(imageDir.toString()));
+                new PartyGameHolder(objectMapper, file.toString()), new PartyImageStore(imageDir.toString()), speedService);
     }
 
     @Test
@@ -1008,6 +1463,100 @@ class PartyGameServiceTest {
 
         assertThat(restarted.boardView().scores()).containsEntry("A", 1);
         assertThat(restarted.boardView().round()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("[R-062] 전부 초기화한 뒤 다시 켜도 남아 있던 .tmp 의 옛 게임이 되살아나지 않는다")
+    void resetDoesNotReviveTempSnapshot() throws IOException {
+        text("초성 · 과자", "포카칩");
+        Path file = tempDir.resolve("party-state.json");
+        PartyGameService game = serviceOn(file);
+        game.pick(PartyCategory.QUIZ, "초성 · 과자");
+        game.show();
+        game.correct(PartyTeam.A);
+        Files.copy(file, tempDir.resolve("party-state.json.tmp"));
+
+        game.newGame();
+
+        assertThat(serviceOn(file).boardView().scores()).containsEntry("A", 0);
+    }
+
+    @Test
+    @DisplayName("[저장 실패] 파일에 쓸 수 없으면 게임은 계속되고 콘솔 상태에 저장 실패가 실린다")
+    void saveFailureIsShownOnConsole() throws IOException {
+        text("초성 · 과자", "포카칩");
+        Path blocked = tempDir.resolve("not-a-folder");
+        Files.writeString(blocked, "x");
+        PartyGameService game = serviceOn(blocked.resolve("party-state.json"));
+
+        game.pick(PartyCategory.QUIZ, "초성 · 과자");
+
+        assertThat(game.consoleView().phase()).isEqualTo("READY");
+        assertThat(game.consoleView().saveFailed()).isTrue();
+    }
+
+    @Test
+    @DisplayName("[R-060] 문제가 떠 있는 동안 승수를 2로 고치고 거두면 종료 화면으로 간다 — 2승인 채 계속하지 않는다")
+    void cancelAfterFinalWinEndsGame() {
+        snacks(1);
+        service.adjustWins(PartyTeam.A, 1);
+        service.pick(PartyCategory.QUIZ, "초성 · 과자");
+        service.show();
+        service.adjustWins(PartyTeam.A, 1);
+        assertThat(service.consoleView().phase()).isEqualTo("SHOW");
+
+        service.cancelShow();
+
+        assertThat(service.consoleView().phase()).isEqualTo("END");
+    }
+
+    @Test
+    @DisplayName("[R-061] 종료에서 대기로 돌아온 것을 되돌리면 종료 화면과 승수가 함께 돌아온다")
+    void undoBackToWaitReturnsToEnd() {
+        snacks(1);
+        service.adjustWins(PartyTeam.A, 1);
+        service.adjustWins(PartyTeam.A, 1);
+        service.resetPeople();
+        service.backToWait();
+        assertThat(service.boardView().wins()).containsEntry("A", 1);
+
+        service.undo();
+
+        assertThat(service.consoleView().phase()).isEqualTo("END");
+        assertThat(service.boardView().wins()).containsEntry("A", 2);
+    }
+
+    @Test
+    @DisplayName("[되돌리기] 바뀐 것이 없는 조작(같은 오답 두 번, 가득 찬 인원 +)은 되돌리기 칸을 쓰지 않는다")
+    void noopIsNotRemembered() {
+        snacks(1);
+        service.pick(PartyCategory.QUIZ, "초성 · 과자");
+        service.show();
+        service.wrong(PartyTeam.A);
+        service.wrong(PartyTeam.A);
+        service.adjustScore(PartyTeam.B, -1);
+        service.adjustWins(PartyTeam.B, -1);
+        service.resetPeople();
+
+        service.undo();
+
+        assertThat(service.boardView().wrongTeam()).isNull();
+        assertThat(service.consoleView().undo()).isNull();
+    }
+
+    @Test
+    @DisplayName("[되돌리기] 인원·고르는 팀만 고친 것은 그 값만 되돌린다 — 그 뒤에 뽑은 문제는 그대로")
+    void undoOfValueKeepsPickedQuestion() {
+        snacks(2);
+        service.adjustScore(PartyTeam.A, 1);
+        service.pick(PartyCategory.QUIZ, "초성 · 과자");
+        String picked = service.consoleView().card().answer();
+
+        service.undo();
+
+        assertThat(service.consoleView().phase()).isEqualTo("READY");
+        assertThat(service.consoleView().card().answer()).isEqualTo(picked);
+        assertThat(service.boardView().left()).containsEntry("A", 8);
     }
 
     @Test

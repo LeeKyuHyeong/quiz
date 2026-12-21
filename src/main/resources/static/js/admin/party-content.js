@@ -53,9 +53,16 @@
         busy = true;
         $('pcUpload').disabled = true;
         hideNotice();
-        const form = new FormData();
-        form.append('file', file);
         try {
+            const form = new FormData();
+            try {
+                form.append('file', new Blob([await file.arrayBuffer()]), file.name);
+            } catch (e) {
+                // 고른 뒤 내용이 바뀐 파일은 브라우저가 읽지 못하게 한다
+                $('pcFile').value = '';
+                showNotice('파일이 바뀌었습니다 — 파일을 다시 고른 뒤 올리세요');
+                return;
+            }
             const data = await request('POST', BASE + 'import', form);
             if (!data) return;
             if (data.success === false) {
@@ -233,9 +240,27 @@
         button.addEventListener('click', () => setUse(row, row.status === 'OFF' ? 'Y' : 'N', button));
         action.append(button);
 
-        tr.append(el('td', '', row.subCategory || '—'), el('td', 'pc-answer-cell', row.answer),
-            el('td', '', row.presentation), status, action);
+        const answer = el('td', 'pc-answer-cell', row.answer);
+        const lines = detailLines(row);
+        if (lines.length > 0) {
+            const more = el('details', 'pc-muted');
+            more.append(el('summary', '', '내용 보기'), ...lines.map((line) => el('div', '', line)));
+            answer.append(more);
+        }
+        tr.append(el('td', '', row.subCategory || '—'), answer, el('td', '', row.presentation), status, action);
         return tr;
+    }
+
+    /** 출제될 내용 — 고치려면 TSV 를 고쳐 다시 올린다. */
+    function detailLines(row) {
+        return [
+            row.aliases && '인정 답안: ' + row.aliases,
+            row.questionText && '문제: ' + row.questionText,
+            row.detail && '보조: ' + row.detail,
+            row.imagePath && '사진: ' + row.imagePath,
+            row.videoId && '영상: ' + row.videoId + ' · ' + (row.startTime || 0) + '초부터' + (row.duration ? ' ' + row.duration + '초' : ''),
+            ...(row.hints || []).map((hint, index) => '힌트 ' + (index + 1) + ': ' + hint)
+        ].filter(Boolean);
     }
 
     async function setUse(row, useYn, button) {

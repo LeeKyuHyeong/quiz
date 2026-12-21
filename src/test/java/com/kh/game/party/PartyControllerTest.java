@@ -46,7 +46,7 @@ class PartyControllerTest {
     private static final String HEADER = "대분류\t중분류\t제시\t정답\t인정답안\t보조\tYouTube URL\t시작초\t길이\t이미지파일명"
             + "\t문제텍스트\t힌트1\t힌트2\t힌트3\t출처\t제목스포\t난이도\t추천자\t비고";
     private static final List<String> GET_PATHS = List.of("/admin/party/state", "/admin/party/console/state",
-            "/admin/party/remaining", "/admin/party/speed/state", "/admin/party/speed/console/state",
+            "/admin/party/remaining", "/admin/party/board/types", "/admin/party/speed/state", "/admin/party/speed/console/state",
             "/admin/party/speed/topics", "/admin/party/items/summary");
 
     @Autowired
@@ -63,6 +63,7 @@ class PartyControllerTest {
     @BeforeEach
     void setUp() {
         gameService.newGame();
+        gameService.setTeams("남팀", "여팀", 8, 8);
         speedService.reset();
     }
 
@@ -171,6 +172,88 @@ class PartyControllerTest {
     }
 
     // ---------- 본게임 ----------
+
+    @Test
+    @DisplayName("[정상] 팀 인원을 저장하면 보드의 남은 인원이 바뀌고, 잘못된 인원은 거부한다")
+    void savesTeamSizes() throws Exception {
+        mockMvc.perform(act("teams").param("nameA", "에겐").param("nameB", "테토")
+                        .param("sizeA", "7").param("sizeB", "9"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state.board.left.A").value(7))
+                .andExpect(jsonPath("$.state.board.left.B").value(9));
+        mockMvc.perform(act("teams").param("nameA", "에겐").param("nameB", "테토")
+                        .param("sizeA", "0").param("sizeB", "9"))
+                .andExpect(jsonPath("$.success").value(false));
+        mockMvc.perform(get("/admin/party/state").with(admin())).andExpect(jsonPath("$.left.A").value(7));
+
+        mockMvc.perform(act("wins").param("team", "A").param("delta", "1"))
+                .andExpect(jsonPath("$.state.board.wins.A").value(1));
+        mockMvc.perform(act("score").param("team", "A").param("delta", "1"))
+                .andExpect(jsonPath("$.state.board.left.A").value(6));
+        mockMvc.perform(act("reset-people"))
+                .andExpect(jsonPath("$.state.board.left.A").value(7))
+                .andExpect(jsonPath("$.state.board.wins.A").value(1));
+    }
+
+    @Test
+    @DisplayName("[정상] 유형을 고를 팀을 정하면 보드 상태에 실린다")
+    void setsChooser() throws Exception {
+        mockMvc.perform(get("/admin/party/state").with(admin())).andExpect(jsonPath("$.chooser").doesNotExist());
+        mockMvc.perform(act("chooser").param("team", "B")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.state.board.chooser").value("B"));
+        mockMvc.perform(get("/admin/party/state").with(admin())).andExpect(jsonPath("$.chooser").value("B"));
+        mockMvc.perform(post("/admin/party/chooser").param("version", "0").param("team", "B")
+                .with(member()).with(csrf())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("[정상] 스피드퀴즈 주제를 보드에서 고르면 콘솔 설정에 반영된다")
+    void boardPicksSpeedTopic() throws Exception {
+        upload(row("SPEED", "동물", "TEXT", "기린"));
+
+        mockMvc.perform(speedAct("board/pick").param("team", "A").param("topic", "동물"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.state.pickedTopic").value("동물"))
+                .andExpect(jsonPath("$.state.pickedTeam").value("A"))
+                .andExpect(content().string(not(containsString("기린"))));
+        mockMvc.perform(get("/admin/party/speed/console/state").with(admin()))
+                .andExpect(jsonPath("$.setup.topics[0]").value("동물"));
+        mockMvc.perform(post("/admin/party/speed/board/pick").param("version", "0").param("topic", "동물")
+                .with(member()).with(csrf())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("[정상] 보드에서 유형을 고르면 콘솔에 카드가 뜨고, 보드 응답에는 정답이 없다")
+    void boardPicksForConsole() throws Exception {
+        upload(row("QUIZ", "초성 · 과자", "TEXT", "포카칩", "", "과자", "", "", "", "", "[과자] ㅍ ㅋ ㅊ"));
+
+        mockMvc.perform(get("/admin/party/board/types").with(admin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.QUIZ['초성 · 과자']").value(1));
+
+        String stale = String.valueOf(version());
+        mockMvc.perform(act("board/pick").param("category", "QUIZ").param("subCategory", "초성 · 과자"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.state.phase").value("WAIT"))
+                .andExpect(jsonPath("$.state.pick.subCategory").value("초성 · 과자"))
+                .andExpect(content().string(not(containsString("포카칩"))))
+                .andExpect(content().string(not(containsString("ㅍ ㅋ ㅊ"))));
+
+        mockMvc.perform(get("/admin/party/console/state").with(admin()))
+                .andExpect(jsonPath("$.phase").value("READY"))
+                .andExpect(jsonPath("$.card.answer").value("포카칩"))
+                .andExpect(jsonPath("$.card.pickedSub").value("초성 · 과자"));
+
+        // 두 번 누른 요청은 적용되지 않는다
+        mockMvc.perform(post("/admin/party/board/pick").param("version", stale).param("category", "QUIZ")
+                        .with(admin()).with(csrf()))
+                .andExpect(jsonPath("$.success").value(false));
+        mockMvc.perform(post("/admin/party/board/pick").param("version", stale).param("category", "QUIZ")
+                        .with(member()).with(csrf()))
+                .andExpect(status().isForbidden());
+    }
 
     @Test
     @DisplayName("[정상] 올리기 → 뽑기 → 띄우기 → 정답. 보드 상태에는 정답 공개 전까지 정답이 없다")
@@ -354,7 +437,7 @@ class PartyControllerTest {
                 row("SPEED", "동물", "TEXT", "사자"), row("SPEED", "직업", "TEXT", "소방관"));
 
         mockMvc.perform(get("/admin/party/speed/topics").with(admin()))
-                .andExpect(jsonPath("$['동물']").value(3)).andExpect(jsonPath("$['전체']").value(4));
+                .andExpect(jsonPath("$['동물']").value(3)).andExpect(jsonPath("$['전체']").doesNotExist());
 
         mockMvc.perform(speedAct("setup").param("topic", "동물").param("limitA", "60").param("limitB", "45")
                         .param("mode", "BODY").param("wordOnBoard", "false"))
@@ -373,6 +456,31 @@ class PartyControllerTest {
                 .andExpect(jsonPath("$.board.phase").value("OVER"));
         mockMvc.perform(speedAct("rematch")).andExpect(jsonPath("$.state.board.phase").value("WAIT"));
         mockMvc.perform(speedAct("reset")).andExpect(jsonPath("$.state.setup.limitSeconds.B").value(90));
+    }
+
+    @Test
+    @DisplayName("[되돌리기·턴 취소] /undo 는 판정을, /speed/cancel 은 시작을 취소한다. 취소할 것이 없으면 409")
+    void undoAndSpeedCancel() throws Exception {
+        upload(row("QUIZ", "초성 · 과자", "TEXT", "포카칩", "", "", "", "", "", "", "[과자] ㅍ ㅋ ㅊ"),
+                row("SPEED", "동물", "TEXT", "코끼리"), row("SPEED", "동물", "TEXT", "기린"));
+
+        mockMvc.perform(act("undo")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message", containsString("되돌릴 것이 없습니다")));
+        mockMvc.perform(act("pick").param("category", "QUIZ")).andExpect(status().isOk());
+        mockMvc.perform(act("show")).andExpect(status().isOk());
+        mockMvc.perform(act("correct").param("team", "A")).andExpect(jsonPath("$.state.board.left.A").value(7))
+                .andExpect(jsonPath("$.state.undo").isNotEmpty());
+        mockMvc.perform(act("undo")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.state.phase").value("SHOW"))
+                .andExpect(jsonPath("$.state.board.left.A").value(8))
+                .andExpect(jsonPath("$.state.history").isEmpty());
+
+        mockMvc.perform(speedAct("cancel")).andExpect(status().isConflict());
+        mockMvc.perform(speedAct("board/pick").param("team", "A").param("topic", "동물")).andExpect(status().isOk());
+        mockMvc.perform(speedAct("start").param("team", "A")).andExpect(status().isOk());
+        mockMvc.perform(speedAct("cancel")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.state.board.phase").value("WAIT"))
+                .andExpect(jsonPath("$.state.board.results.A.done").value(false));
     }
 
     @Test
@@ -398,6 +506,9 @@ class PartyControllerTest {
         assertThat(speedService.consoleView().setup().isWordOnBoard()).isTrue();
         mockMvc.perform(speedAct("start").param("team", "C")).andExpect(status().isBadRequest());
 
+        mockMvc.perform(speedAct("start").param("team", "A")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message", containsString("주제")));
+        mockMvc.perform(speedAct("board/pick").param("team", "A").param("topic", "동물")).andExpect(status().isOk());
         mockMvc.perform(speedAct("start").param("team", "A")).andExpect(status().isOk());
         String version = String.valueOf(speedVersion());
         mockMvc.perform(post("/admin/party/speed/correct").param("version", version).with(admin()).with(csrf()))

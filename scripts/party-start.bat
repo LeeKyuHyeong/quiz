@@ -62,6 +62,8 @@ echo   (put photo files here, named as in the TSV image column)
 echo App log            : %LOG%
 echo.
 echo In 1-2 minutes open:
+echo   speed console  http://localhost:8082/admin/party/speed
+echo   speed board    http://localhost:8082/admin/party/speed/board
 echo   console  http://localhost:8082/admin/party/console
 echo   board    http://localhost:8082/admin/party/board
 echo.
@@ -74,7 +76,8 @@ echo Closing this window stops the app. To stop: Ctrl+C here.
 rem Logs go to a file, not this window: clicking the window pauses its output and every request that logs would hang.
 rem The log is UTF-8: open it in VS Code or Notepad.
 rem Batch schedules are off: offline at night the YouTube check batch would mark every song as deleted.
-call .\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev,session-jdbc "-Dspring-boot.run.arguments=--party.image-dir=%PARTY_DIR% --party.state-file=%PARTY_DIR%\party-state.json --party.speed-state-file=%PARTY_DIR%\party-speed-state.json --game.batch.schedule-enabled=false --spring.jpa.show-sql=false --logging.level.org.hibernate.SQL=INFO --logging.charset.console=UTF-8 %BIND%" > "%LOG%" 2>&1
+rem Devtools restart is off: a build in this folder during the event must not restart the running app.
+call .\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=dev,session-jdbc "-Dspring-boot.run.jvmArguments=-Dspring.devtools.restart.enabled=false" "-Dspring-boot.run.arguments=--party.image-dir=%PARTY_DIR% --party.state-file=%PARTY_DIR%\party-state.json --party.speed-state-file=%PARTY_DIR%\party-speed-state.json --game.batch.schedule-enabled=false --spring.jpa.show-sql=false --logging.level.org.hibernate.SQL=INFO --logging.charset.console=UTF-8 %BIND%" > "%LOG%" 2>&1
 echo.
 echo The app has stopped. See the end of the log: %LOG%
 pause

@@ -39,18 +39,31 @@
 
     const PHASE_LABEL = {
         WAIT: '대기', READY: '뽑음 · 아직 안 띄움', SHOW: '문제 표시 중',
-        REVEAL: '정답 공개', SCORES: '점수판', END: '종료'
+        REVEAL: '정답 공개', SCORES: '남은 인원', END: '종료'
     };
     const BOARD_LABEL = {
-        WAIT: '대기 화면', SHOW: '문제 표시', REVEAL: '정답 공개', SCORES: '점수판', END: '종료 화면'
+        WAIT: '대기 화면', SHOW: '문제 표시', REVEAL: '정답 공개', SCORES: '남은 인원', END: '종료 화면'
     };
     const DIFFICULTY = { 1: '난이도 하', 2: '난이도 중', 3: '난이도 상' };
     const PICKABLE = ['WAIT', 'READY', 'SCORES'];
+    // 단계가 바뀐 직후 [data-guard] 버튼을 잠그는 시간 — 정답을 두 번 누르면 같은 자리에 나온 [다음 라운드] 가 눌린다
+    const GUARD_MS = 800;
+    const REQUEST_TIMEOUT_MS = 5000;
+    const NOTICE_MS = 4000;
+    const YOUTUBE_RETRY_MS = 10000;
+    const VOLUME_KEY = 'party-volume';
+    // 보드에서 고를 때 보이는 묶음 이름(PartyBoardSub). 나머지 중분류는 콘솔에만 있는 세부 유형
+    const GAME_GROUPS = ['게임 맞히기', '캐릭터 맞히기'];
 
     let state = null;
     let remaining = null;
+    let remainingFailed = false;
+    let pickKey = null;       // 유형 칸을 마지막으로 그린 내용 — 같으면 다시 만들지 않는다(누르는 중에 버튼이 바뀌지 않게)
+    let noticeTimer = null;
     let selected = { category: null, sub: ALL };
     let busy = false;
+    let guardUntil = 0;
+    let hintUntil = 0;        // [다음 힌트] 를 두 번 눌러 두 개가 열리지 않게 — 연 힌트는 되돌릴 수 없다
     let loggedOut = false;
     let lastPlayerSeq = null;
     let playerMode = loadPlayerMode();
@@ -60,6 +73,7 @@
     let ytStarted = false;
     let ytReady = false;
     let cuedKey = null;
+    let ytTriedAt = 0;
 
     const $ = (id) => document.getElementById(id);
     const root = $('partyConsole');
@@ -67,7 +81,7 @@
     // ---------- 통신 ----------
 
     async function request(method, path, params) {
-        const init = { method, headers: { Accept: 'application/json' } };
+        const init = { method, headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) };
         if (params) {
             init.headers['Content-Type'] = 'application/x-www-form-urlencoded;charset=UTF-8';
             init.body = new URLSearchParams(params);
@@ -80,7 +94,7 @@
             return null;
         }
         const type = response.headers.get('content-type') || '';
-        if (response.redirected || !type.includes('application/json')) {
+        if (response.redirected || response.status === 401 || !type.includes('application/json')) {
             showLoggedOut();
             return null;
         }
@@ -91,14 +105,15 @@
     async function refreshState() {
         const data = await request('GET', BASE + 'console/state');
         if (!data || data.success === false) return;
-        const changedElsewhere = state && data.board.version !== state.board.version;
+        const changedElsewhere = state && data.board.version > state.board.version;
         applyState(data);
-        if (changedElsewhere) loadRemaining();
+        if (changedElsewhere || remainingFailed) loadRemaining();
     }
 
     async function loadRemaining() {
         const data = await request('GET', BASE + 'remaining');
-        if (!data || data.success === false) return;
+        remainingFailed = !data || data.success === false; // 다음 폴링이 다시 받는다
+        if (remainingFailed) return;
         remaining = data;
         renderPick();
     }
@@ -114,6 +129,11 @@
             if (data.success) {
                 hideNotice();
                 if (data.remaining) remaining = data.remaining;
+                else remainingFailed = true;
+                // 단계가 바뀌면 같은 자리에 다른 버튼이 온다 — 재생·힌트처럼 그대로인 조작 뒤에는 안 잠근다
+                if (data.state.phase !== state.phase) guardUntil = Date.now() + GUARD_MS;
+                if (action === 'hint') hintUntil = Date.now() + GUARD_MS;
+                setTimeout(() => setBusy(busy), GUARD_MS + 20);
                 applyState(data.state);
                 renderPick();
                 return true;
@@ -133,8 +153,16 @@
 
     function applyState(next) {
         const previous = state;
+        $('pcSaveWarn').hidden = !next.saveFailed;
+        // 늦게 도착한 옛 응답이 화면과 소리를 되돌리지 않게 버린다(버전은 줄지 않는다)
+        // 첫 팀은 스피드퀴즈 결과에서 와서 본게임 버전이 그대로여도 바뀐다
+        if (previous && (next.board.version < previous.board.version
+            || (next.board.version === previous.board.version && next.board.chooser === previous.board.chooser))) return;
         state = next;
-        if (previous && previous.board.version === next.board.version) return;
+        // 보드에서 고른 유형을 따라간다 — [다시 뽑기] 가 같은 유형에서 뽑도록
+        if (next.phase === 'READY' && next.card) {
+            selected = { category: next.card.category, sub: next.card.pickedSub || ALL };
+        }
         render();
         followPlayer();
     }
@@ -144,22 +172,31 @@
         const board = state.board;
 
         $('pcPracticeChip').hidden = !board.practice;
-        $('pcRound').textContent = '라운드 ' + board.round;
+        $('pcRound').textContent = (phase === 'END' ? '' : setNumber(board) + '판 · ') + '라운드 ' + board.round;
         $('pcPhase').textContent = PHASE_LABEL[phase] || phase;
         ['A', 'B'].forEach((team) => {
             $('pcTeamName' + team).textContent = teamName(team);
-            $('pcScore' + team).textContent = board.scores[team];
+            $('pcScore' + team).textContent = board.left[team];
+            $('pcWins' + team).textContent = board.wins[team] + '승';
+            $('pcWinsName' + team).textContent = teamName(team);
             $('pcCorrect' + team).textContent = teamName(team) + ' 정답';
             $('pcWrong' + team).textContent = teamName(team) + ' 오답';
-            if (!namesDirty) $('pcName' + team).value = teamName(team);
+            if (!namesDirty) {
+                $('pcName' + team).value = teamName(team);
+                $('pcSize' + team).value = board.teamSizes[team];
+            }
         });
 
-        $('pcPick').hidden = !PICKABLE.includes(phase);
+        ['A', 'B'].forEach((team) => {
+            $('pcChooser' + team).textContent = teamName(team);
+            $('pcChooser' + team).classList.toggle('on', board.chooser === team);
+        });
+
+        $('pcPick').hidden = !PICKABLE.includes(phase) || !!board.setWinner;
         renderPick();
         renderCard(phase);
         renderPresent(phase);
-        renderJudge(phase);
-        renderReveal(phase);
+        renderDock(phase);
         renderEnd(phase);
         renderSide(phase);
         setBusy(busy);
@@ -167,6 +204,10 @@
 
     function renderPick() {
         if (!state) return;
+        renderPickButton();
+        const key = JSON.stringify([remaining, selected]);
+        if (key === pickKey) return;
+        pickKey = key;
         const categoryBox = $('pcCategories');
         categoryBox.replaceChildren();
         CATEGORIES.forEach(([key, label]) => {
@@ -185,7 +226,15 @@
         const subBox = $('pcSubCategories');
         subBox.replaceChildren();
         if (selected.category && remaining && remaining[selected.category]) {
-            Object.entries(remaining[selected.category]).forEach(([sub, count]) => {
+            const entries = Object.entries(remaining[selected.category]);
+            const details = entries.filter(([sub]) => !isGroup(selected.category, sub));
+            const groups = entries.filter(([sub]) => isGroup(selected.category, sub));
+            [...groups, ...(groups.length > 1 && details.length > 0 ? [null] : []), ...details].forEach((entry) => {
+                if (!entry) {
+                    subBox.append(el('span', 'pc-sub-break', '세부 유형 (위 묶음에 포함 · TV 에는 안 보임)'));
+                    return;
+                }
+                const [sub, count] = entry;
                 const chip = el('button', 'pc-chip' + (selected.sub === sub ? ' on' : ''), sub + ' ' + formatCount(count));
                 chip.type = 'button';
                 chip.disabled = count === 0;
@@ -196,7 +245,17 @@
                 subBox.append(chip);
             });
         }
+    }
 
+    /** 보드에서도 고를 수 있는 이름인가. 묶음이 없는 대분류는 전부 그렇다. */
+    function isGroup(category, sub) {
+        if (sub === ALL) return true;
+        if (category === 'GAME') return GAME_GROUPS.includes(sub);
+        if (category === 'ANIME') return !sub.includes(' · ');
+        return true;
+    }
+
+    function renderPickButton() {
         const pickButton = $('pcPickBtn');
         const available = selected.category ? countOf(selected.category, selected.sub) : 0;
         pickButton.textContent = state.phase === 'READY' ? '다시 뽑기' : '랜덤 뽑기';
@@ -234,7 +293,7 @@
         }
         $('pcRule').textContent = '판정 규칙 · ' + card.category + ': ' + (RULES[card.category] || '')
             + ' / 공통: ' + COMMON_RULE;
-        $('pcReadyActions').hidden = phase !== 'READY';
+        $('pcReadyActions').hidden = phase !== 'READY' || !!state.board.setWinner;
     }
 
     function renderPresent(phase) {
@@ -254,7 +313,6 @@
 
         if (isAudio) {
             $('pcPreviewControls').hidden = phase !== 'READY';
-            $('pcPlayControls').hidden = phase === 'READY';
             if (!item.videoId) {
                 showPlayerWarn('영상 정보가 없습니다 — 띄우기 전이면 다시 뽑으세요');
             } else {
@@ -274,10 +332,10 @@
         if (item.presentation === 'TEXT') {
             $('pcText').textContent = item.questionText || '';
         }
-        renderHints(phase);
+        renderHints();
     }
 
-    function renderHints(phase) {
+    function renderHints() {
         const card = state.card;
         const box = $('pcHints');
         const hints = card && card.hints ? card.hints : [];
@@ -291,19 +349,36 @@
                 el('span', 'pc-hint-s', opened ? '보드에 보임' : '안 열림'));
             box.append(row);
         });
-        const openButton = el('button', 'pc-btn', '다음 힌트 열기 (' + card.hintsOpened + '/' + hints.length + ')');
-        openButton.type = 'button';
-        openButton.dataset.act = 'hint';
-        setEnabled(openButton, phase === 'SHOW' && card.hintsOpened < hints.length);
-        box.append(openButton);
     }
 
-    function renderJudge(phase) {
+    /** 아래에 붙는 조작 줄: 정답 · 재생 · 판정(문제 표시 중) 또는 다음(정답 공개, 전원 탈출) · 되돌리기. */
+    function renderDock(phase) {
+        const onBoard = phase === 'SHOW' || phase === 'REVEAL';
+        const canNext = phase === 'REVEAL' || !!state.board.setWinner;
+        $('pcDock').hidden = !onBoard && !canNext && !state.undo;
+        $('pcDockHead').hidden = !onBoard;
+        $('pcDockAnswer').textContent = onBoard && state.card ? state.card.answer : '';
+        $('pcPlayControls').hidden = !onBoard || !state.item || state.item.presentation !== 'AUDIO';
+        const hintCount = onBoard && state.card ? state.card.hints.length : 0;
+        $('pcHintBtn').hidden = phase !== 'SHOW' || hintCount === 0;
+        if (hintCount > 0) {
+            $('pcHintBtn').textContent = '다음 힌트 (' + state.card.hintsOpened + '/' + hintCount + ')';
+            setEnabled($('pcHintBtn'), state.card.hintsOpened < hintCount);
+        }
         $('pcJudge').hidden = phase !== 'SHOW';
-        if (phase !== 'SHOW') return;
-        const board = state.board;
-        const status = $('pcJudgeStatus');
+        $('pcReveal').hidden = !canNext;
+        $('pcCancel').hidden = phase !== 'SHOW';
+        $('pcUndo').hidden = !state.undo;
+        $('pcUndo').textContent = '↶ 되돌리기: ' + state.undo;
+        const status = $('pcDockStatus');
         status.className = 'pc-status';
+        status.hidden = phase !== 'SHOW' && !canNext;
+        if (phase === 'SHOW') renderJudge(status);
+        if (canNext) renderReveal(status);
+    }
+
+    function renderJudge(status) {
+        const board = state.board;
         if (board.freeChallenge) {
             status.classList.add('free');
             status.textContent = '양 팀 모두 오답 → 자유 도전 (보드에 표시됨) · 먼저 맞히는 팀이 득점, 끝까지 안 나오면 [못 맞힘]';
@@ -311,7 +386,7 @@
             status.textContent = '양 팀 모두 오답 → [못 맞힘] 으로 정답 공개 (정지형은 자유 도전 없음)';
         } else if (board.wrongTeam) {
             status.textContent = teamName(board.wrongTeam) + ' 오답 → ' + teamName(otherTeam(board.wrongTeam))
-                + ' 기회 (보드에 표시됨 · 점수 무관)';
+                + ' 기회 (보드에 표시됨 · 인원 그대로)';
         } else {
             status.textContent = state.item && state.item.presentation === 'AUDIO'
                 ? '재생 중 "정답!" 외치면 [일시정지] → 답을 듣고 판정'
@@ -319,28 +394,44 @@
         }
     }
 
-    function renderReveal(phase) {
-        $('pcReveal').hidden = phase !== 'REVEAL';
-        if (phase !== 'REVEAL' || !state.board.reveal) return;
-        const reveal = state.board.reveal;
-        $('pcRevealStatus').textContent = '보드: ' + reveal.answer + ' · '
-            + (reveal.scoringTeam ? teamName(reveal.scoringTeam) + ' +1' : '못 맞힘');
+    function renderReveal(status) {
+        const board = state.board;
+        const reveal = board.reveal;
+        const winner = board.setWinner;
+        status.textContent = winner ? teamName(winner) + ' 전원 탈출 — 이 판 승리'
+            : !reveal || !reveal.scoringTeam ? '못 맞힘'
+                : teamName(reveal.scoringTeam) + ' 1명 탈출 · 남은 ' + board.left[reveal.scoringTeam] + '명';
+        // 앱을 다시 켜면 되돌리기 기록이 없다
+        if (reveal) {
+            status.textContent += ' · 판정을 잘못 눌렀으면 '
+                + (state.undo ? '[되돌리기] 후 다시 판정' : '남은 인원 ± 와 고르는 팀으로 고치기');
+        }
+        $('pcNextBtn').textContent = !winner ? '다음 라운드 →'
+            : board.wins[winner] + 1 >= board.winsNeeded
+                ? teamName(winner) + ' 최종 승리 화면 →'
+                : teamName(winner) + ' 1승 · ' + (setNumber(board) + 1) + '판 시작 →';
     }
 
     function renderEnd(phase) {
         $('pcEnd').hidden = phase !== 'END';
         if (phase !== 'END') return;
-        const scores = state.board.scores;
-        $('pcEndStatus').textContent = (state.board.practice ? '연습경기 ' : '최종 ') + teamName('A') + ' ' + scores.A + ' : ' + scores.B + ' ' + teamName('B')
-            + (state.board.practice ? ' — 오른쪽 [본게임 시작]' : ' — 다음 판은 설정의 [새 게임]');
+        const left = state.board.left;
+        const wins = state.board.wins;
+        $('pcEndStatus').textContent = (state.board.practice ? '연습경기 ' : '최종 ') + teamName('A') + ' ' + wins.A + '승 : ' + wins.B + '승 ' + teamName('B')
+            + ' (남은 인원 ' + left.A + ' : ' + left.B + ')'
+            + (state.board.practice ? ' — 오른쪽 [본게임 시작]' : ' — 처음부터 다시 하려면 설정의 [새 게임]');
     }
 
     function renderSide(phase) {
         const boardPhase = state.board.phase;
         $('pcBoardStatus').textContent = (BOARD_LABEL[boardPhase] || boardPhase)
-            + (phase === 'READY' ? ' (뽑은 문제는 아직 TV 에 안 보임)' : '');
+            + (phase === 'READY' ? ' (고른 유형만 보임 · 문제는 아직 안 보임)' : '');
         setEnabled($('pcScoresBtn'), phase !== 'SHOW' && phase !== 'END' && phase !== 'SCORES');
         setEnabled($('pcWaitBtn'), phase === 'SCORES' || phase === 'END');
+        setEnabled($('pcResetPeople'), !state.board.setWinner);
+        setEnabled($('pcEndBtn'), phase !== 'SHOW' && phase !== 'END');
+        // 본게임 도중에 눌러 승수·인원을 날리지 않게 — 첫 문제 전이나 끝난 뒤에만
+        setEnabled($('pcPracticeStart'), phase !== 'SHOW' && (state.board.round === 0 || phase === 'END'));
 
         const practice = state.board.practice;
         $('pcPracticeStatus').textContent = practice
@@ -355,7 +446,12 @@
         if (history.length === 0) {
             list.append(el('li', 'pc-muted', '아직 없음'));
         }
+        let set = null;
         history.slice().reverse().forEach((entry) => {
+            if (entry.set && entry.set !== set) {
+                set = entry.set;
+                list.append(el('li', 'pc-hist-set', set + '판'));
+            }
             const li = el('li');
             li.append(el('span', '', entry.round + ' · ' + (CATEGORY_LABEL[entry.category] || entry.category)
                 + ' · ' + (entry.subCategory || ALL) + ' · ' + entry.answer));
@@ -371,6 +467,7 @@
     function ensurePlayer() {
         if (ytStarted) return;
         ytStarted = true;
+        ytTriedAt = Date.now();
         YouTubePlayerManager.init('pcYoutube', {
             width: '480',
             height: '270',
@@ -380,22 +477,33 @@
         }).then(() => {
             ytReady = true;
             cuedKey = null;
+            hidePlayerWarn();
+            YouTubePlayerManager.setVolume(Number($('pcVolume').value));
             if (state) cueCurrent();
         });
     }
 
-    /** 문제가 바뀌거나 띄운 순간(라운드가 오름) 시작 위치로 다시 건다 — 미리 듣기 흔적을 지운다. */
+    /** 유튜브를 못 불러왔으면(인터넷 끊김) 알리고 다시 부른다 — 새로고침하지 않아도 되게. */
+    function retryPlayer() {
+        if (!ytStarted || ytReady || Date.now() - ytTriedAt < YOUTUBE_RETRY_MS) return;
+        if (window.YT && window.YT.Player) { // 라이브러리는 왔고 플레이어가 안 떴다
+            showPlayerWarn('유튜브 플레이어가 아직 안 떴습니다 — 인터넷을 확인하고, 계속 안 되면 이 창을 새로고침(F5)하세요.');
+            return;
+        }
+        showPlayerWarn('유튜브에 연결하지 못했습니다 — 인터넷을 확인하세요. 자동으로 다시 시도합니다. 인터넷이 되는데도 계속 이러면 이 창을 새로고침(F5)하세요.');
+        const tag = document.querySelector('script[src*="youtube.com/iframe_api"]');
+        if (tag) tag.remove();
+        ytStarted = false;
+        ensurePlayer();
+    }
+
+    /** 문제가 바뀌거나 띄운 순간(라운드가 오름) 시작 위치로 다시 건다 — 미리 듣기 흔적을 지운다. 공개·되돌리기는 이어 듣는다. */
     function cueCurrent() {
         ensurePlayer();
         const item = state.item;
         if (!ytReady || !item || item.presentation !== 'AUDIO' || !item.videoId) return;
-        const key = item.videoId + ':' + (item.startTime || 0) + ':' + state.board.round + ':' + state.phase;
+        const key = item.videoId + ':' + (item.startTime || 0) + ':' + state.board.round + (state.phase === 'READY' ? ':READY' : '');
         if (key === cuedKey) return;
-        // REVEAL 로 넘어갈 때는 다시 걸지 않는다(정답 공개 뒤에도 이어 듣는다)
-        if (cuedKey && state.phase === 'REVEAL' && cuedKey.startsWith(item.videoId + ':' + (item.startTime || 0) + ':' + state.board.round + ':')) {
-            cuedKey = key;
-            return;
-        }
         cuedKey = key;
         hidePlayerWarn();
         YouTubePlayerManager.loadVideo(item.videoId, item.startTime || 0);
@@ -416,7 +524,7 @@
         }
         if (player.seq === lastPlayerSeq) return;
         lastPlayerSeq = player.seq;
-        if (playerMode !== 'here' || !player.cmd || !state.item || state.item.presentation !== 'AUDIO') return;
+        if (playerMode !== 'here' || !soundHere || !player.cmd || !state.item || state.item.presentation !== 'AUDIO') return;
         if (!ytReady) {
             showPlayerWarn('플레이어가 아직 준비되지 않았습니다 — 잠시 뒤 다시 누르세요');
             return;
@@ -432,6 +540,41 @@
         }
     }
 
+    // 콘솔을 두 개 열면 소리가 겹친다 — 마지막으로 재생을 누른 콘솔만 소리를 낸다
+    let soundHere = true;
+    const soundChannel = 'BroadcastChannel' in window ? new BroadcastChannel('party-console-sound') : null;
+    if (soundChannel) {
+        soundChannel.onmessage = (event) => {
+            if (event.data === 'hello' && soundHere) {
+                soundChannel.postMessage('taken');
+            } else if (event.data === 'claim' || event.data === 'taken') {
+                soundHere = false;
+                if (event.data === 'claim' && ytReady) YouTubePlayerManager.pause();
+                showSoundElsewhere();
+            }
+        };
+        soundChannel.postMessage('hello');
+    }
+
+    /** 이 창이 소리를 내면 실제 플레이어를 본다 — 새로고침했거나 클립이 끝났으면 명령은 PLAY 여도 멈춰 있다. */
+    function isPlaying() {
+        if (playerMode === 'here' && soundHere && ytReady) {
+            return [YT.PlayerState.PLAYING, YT.PlayerState.BUFFERING].includes(YouTubePlayerManager.getPlayerState());
+        }
+        return ['PLAY', 'RESTART'].includes(state.board.player.cmd);
+    }
+
+    function claimSound() {
+        if (soundHere) return;
+        soundHere = true;
+        showSoundElsewhere();
+        if (soundChannel) soundChannel.postMessage('claim');
+    }
+
+    function showSoundElsewhere() {
+        $('pcSoundElsewhere').hidden = soundHere;
+    }
+
     function previewPlay() {
         if (!ytReady || !state || !state.item) return;
         YouTubePlayerManager.seekTo(state.item.startTime || 0);
@@ -440,8 +583,10 @@
 
     function previewStop() {
         if (!ytReady || !state || !state.item) return;
+        // 처음 위치로 옮기기(seekTo)는 멈춘 영상을 다시 틀 수 있다 — 영상을 새로 걸어 둔다
         YouTubePlayerManager.pause();
-        YouTubePlayerManager.seekTo(state.item.startTime || 0);
+        cuedKey = null;
+        cueCurrent();
     }
 
     function showPlayerWarn(message) {
@@ -479,7 +624,9 @@
         busy = value;
         root.classList.toggle('is-busy', value);
         root.querySelectorAll('[data-act]').forEach((button) => {
-            button.disabled = busy || loggedOut || button.dataset.off === '1';
+            button.disabled = busy || loggedOut || button.dataset.off === '1'
+                || (Date.now() < guardUntil && !!button.closest('[data-guard]'))
+                || (Date.now() < hintUntil && button.id === 'pcHintBtn');
         });
         $('pcNamesSave').disabled = busy || loggedOut;
     }
@@ -504,6 +651,11 @@
         return card.hints && card.hints.length > 0 ? '재생형+힌트' : '재생형';
     }
 
+    /** 지금 몇 판째인가. */
+    function setNumber(board) {
+        return board.wins.A + board.wins.B + 1;
+    }
+
     function teamName(team) {
         return (state && state.board.teamNames[team]) || team;
     }
@@ -515,6 +667,8 @@
     function showNotice(message) {
         $('pcNotice').textContent = message;
         $('pcNotice').hidden = false;
+        clearTimeout(noticeTimer);
+        noticeTimer = setTimeout(hideNotice, NOTICE_MS);
     }
 
     function hideNotice() {
@@ -536,7 +690,7 @@
         const banner = $('pcBanner');
         banner.replaceChildren(el('span', '', '로그아웃됨 (세션 만료 또는 앱 재시작) — '));
         const link = el('a', '', '다시 로그인');
-        link.href = '/auth/login';
+        link.href = '/auth/login?redirect=/admin/party/console';
         banner.append(link);
         banner.hidden = false;
         setBusy(false);
@@ -553,6 +707,7 @@
             act('pick', { category: selected.category, subCategory: selected.sub });
             return;
         }
+        if (action === 'play' || action === 'restart') claimSound();
         const params = {};
         if (button.dataset.team) params.team = button.dataset.team;
         if (button.dataset.delta) params.delta = button.dataset.delta;
@@ -561,20 +716,69 @@
         act(action, params);
     });
 
-    ['pcNameA', 'pcNameB'].forEach((id) => {
+    ['pcNameA', 'pcNameB', 'pcSizeA', 'pcSizeB'].forEach((id) => {
         $(id).addEventListener('input', () => {
             // 원래 이름으로 되돌리면 다시 다른 창의 변경을 따라간다
-            namesDirty = !state || ['A', 'B'].some((team) => $('pcName' + team).value !== teamName(team));
+            namesDirty = !state || ['A', 'B'].some((team) => $('pcName' + team).value !== teamName(team)
+                || $('pcSize' + team).value !== String(state.board.teamSizes[team]));
         });
     });
     $('pcNamesSave').addEventListener('click', async () => {
-        const saved = await act('teams', { nameA: $('pcNameA').value, nameB: $('pcNameB').value });
+        const saved = await act('teams', {
+            nameA: $('pcNameA').value, nameB: $('pcNameB').value,
+            sizeA: $('pcSizeA').value, sizeB: $('pcSizeB').value
+        });
         if (saved) {
             namesDirty = false;
             render();
-            showNotice('팀 이름을 저장했습니다 — 보드에 바로 반영됩니다');
+            showNotice('팀 이름·인원을 저장했습니다 — 보드에 바로 반영됩니다');
         }
     });
+
+    // 스페이스 = 재생·일시정지. 방금 누른 버튼에 포커스가 남아 있어도 그 버튼이 눌리지 않게 막는다
+    document.addEventListener('keydown', (event) => {
+        if (event.code !== 'Space' || event.ctrlKey || event.altKey || event.metaKey
+            || event.target.closest('input:not([type="range"]), select, textarea') || !state || $('pcDock').hidden || $('pcPlayControls').hidden) return;
+        event.preventDefault();
+        if (event.repeat) return;
+        const playing = isPlaying();
+        if (!playing) claimSound();
+        act(playing ? 'pause' : 'play');
+    });
+
+    // 영상이나 선택 상자를 누른 뒤에도 스페이스가 먹게 포커스를 돌려받는다
+    window.addEventListener('blur', () => setTimeout(() => {
+        if (document.activeElement && document.activeElement.tagName === 'IFRAME') document.activeElement.blur();
+    }));
+    root.addEventListener('change', (event) => {
+        if (event.target.tagName === 'SELECT') event.target.blur();
+    });
+
+    const volume = $('pcVolume');
+    try {
+        volume.value = localStorage.getItem(VOLUME_KEY) || '100';
+    } catch (e) {
+        // 저장된 값을 못 읽으면 기본 크기
+    }
+    volume.addEventListener('input', () => {
+        YouTubePlayerManager.setVolume(Number(volume.value));
+        try {
+            localStorage.setItem(VOLUME_KEY, volume.value);
+        } catch (e) {
+            // 저장 못 해도 이번 화면에서는 적용된다
+        }
+    });
+
+    // 왼쪽 메뉴로 나가면 소리가 끊기고, 로그아웃이면 TV 도 멈춘다
+    document.querySelectorAll('.sidebar a').forEach((link) => {
+        link.addEventListener('click', (event) => {
+            const logout = link.classList.contains('logout-btn');
+            if (!window.confirm(logout ? '로그아웃할까요? 콘솔과 TV 화면이 함께 멈춥니다.'
+                : '콘솔을 떠날까요? 재생 중인 소리가 끊깁니다.')) event.preventDefault();
+        });
+    });
+    // 로그인이 끝나도 로그인 화면으로 옮기지 않는다 — 위쪽 안내(로그아웃됨)로 알린다
+    SessionManager.handleSessionInvalidated = showLoggedOut;
 
     $('pcPreviewPlay').addEventListener('click', previewPlay);
     $('pcPreviewStop').addEventListener('click', previewStop);
@@ -605,5 +809,6 @@
     refreshState().then(loadRemaining);
     setInterval(() => {
         if (!busy && !loggedOut) refreshState();
+        retryPlayer();
     }, POLL_MS);
 })();

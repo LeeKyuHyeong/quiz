@@ -18,6 +18,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -129,6 +131,14 @@ public class PartyItemController {
         row.put("useYn", item.getUseYn());
         row.put("status", !"Y".equals(item.getUseYn()) ? "OFF" : reason == null ? "PLAYABLE" : "INCOMPLETE");
         row.put("reason", !"Y".equals(item.getUseYn()) ? "사용 안 함" : reason);
+        row.put("aliases", item.getAnswerAliases());
+        row.put("detail", item.getDetail());
+        row.put("questionText", item.getQuestionText());
+        row.put("imagePath", item.getImagePath());
+        row.put("videoId", item.getYoutubeVideoId());
+        row.put("startTime", item.getStartTime());
+        row.put("duration", item.getPlayDuration());
+        row.put("hints", Stream.of(item.getHint1(), item.getHint2(), item.getHint3()).filter(Objects::nonNull).toList());
         return row;
     }
 

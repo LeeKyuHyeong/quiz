@@ -28,6 +28,10 @@ public class PartySpeedState implements PartyVersioned {
     private Setup setup = new Setup();
     private Map<PartyTeam, TeamResult> results = emptyResults();
     private Set<Long> usedItemIds = new HashSet<>();
+    /** 다음 턴에 쓸 주제를 골랐는가(보드 표시용). 턴을 시작하면 풀린다. */
+    private boolean topicPicked;
+    /** 지금 주제를 보드에서 고른 팀 — 그 팀만 시작할 수 있다. 콘솔 설정에서 고른 주제는 null 이고 두 팀이 함께 쓴다. */
+    private PartyTeam pickedTeam;
 
     /** 진행 중이거나 막 끝난 턴. 턴을 시작한 적이 없으면 null. */
     private Turn turn;
@@ -50,7 +54,7 @@ public class PartySpeedState implements PartyVersioned {
     @NoArgsConstructor
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Setup {
-        /** 고른 주제들. 비어 있으면 전체 주제. */
+        /** 고른 주제들. 비어 있으면 아직 안 고른 것 — 턴을 시작할 수 없다. */
         private Set<String> topics = new LinkedHashSet<>();
         private Map<PartyTeam, Integer> limitSeconds = defaultLimits();
         private PartySpeedMode mode = PartySpeedMode.TALK;
@@ -74,6 +78,8 @@ public class PartySpeedState implements PartyVersioned {
         private int correct;
         private int pass;
         private boolean done;
+        /** 이 팀의 턴을 시작할 때 정해진 제한 시간. 시작 전이면 null. */
+        private Integer limitSeconds;
     }
 
     @Getter
@@ -96,6 +102,7 @@ public class PartySpeedState implements PartyVersioned {
     public static class Word {
         private Long itemId;
         private String text;
+        private String topic;
     }
 
     @Getter

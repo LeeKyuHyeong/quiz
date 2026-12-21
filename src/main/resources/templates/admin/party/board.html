@@ -8,12 +8,19 @@
         <div class="pb-title">
             <span class="pb-practice" id="pbPractice" hidden>연습경기</span>
             <div class="pb-cat" id="pbCat">준비 중</div>
+            <div class="pb-match" id="pbMatch" hidden></div>
         </div>
         <div class="pb-scores">
             <div class="pb-team a" id="pbTeamA"><span id="pbTeamNameA">남팀</span> <b id="pbScoreA">0</b></div>
             <div class="pb-team b" id="pbTeamB"><span id="pbTeamNameB">여팀</span> <b id="pbScoreB">0</b></div>
         </div>
     </header>
+
+    <div class="pb-stage">
+    <aside class="pb-side a" id="pbSideA">
+        <ol class="pb-members" id="pbMembersA"></ol>
+        <div class="pb-left" id="pbLeftA"></div>
+    </aside>
 
     <main class="pb-body">
         <!-- 대기 -->
@@ -41,6 +48,7 @@
             <div class="pb-ans" id="pbAnswer"></div>
             <div class="pb-det" id="pbDetail"></div>
             <div class="pb-who" id="pbWho"></div>
+            <div class="pb-escape" id="pbEscape" hidden></div>
         </section>
 
         <!-- 점수판 · 종료 -->
@@ -51,8 +59,27 @@
                 <div class="pb-vs">VS</div>
                 <div class="pb-bt b" id="pbBigB"><span id="pbBigNameB">여팀</span><b id="pbBigScoreB">0</b></div>
             </div>
+            <div class="pb-wins" id="pbWins" hidden></div>
+        </section>
+
+        <!-- 선물 순서 -->
+        <section class="pb-gift" id="pbGift" hidden>
+            <div class="pb-gift-team a">
+                <div class="pb-gift-title" id="pbGiftTitleA"></div>
+                <ol class="pb-gift-list" id="pbGiftA"></ol>
+            </div>
+            <div class="pb-gift-team b">
+                <div class="pb-gift-title" id="pbGiftTitleB"></div>
+                <ol class="pb-gift-list" id="pbGiftB"></ol>
+            </div>
         </section>
     </main>
+
+    <aside class="pb-side b" id="pbSideB">
+        <ol class="pb-members" id="pbMembersB"></ol>
+        <div class="pb-left" id="pbLeftB"></div>
+    </aside>
+    </div>
 
     <footer class="pb-ftr">
         <span id="pbFooter">🔊 소리는 노트북 → HDMI → TV</span>

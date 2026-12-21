@@ -404,7 +404,8 @@ button.pc-chip {
     margin-bottom: 0.75rem;
 }
 
-.pc-names input {
+.pc-names input,
+.pc-names textarea {
     min-width: 0;
     padding: 0.375rem 0.5rem;
     border-radius: 0.5rem;
@@ -413,8 +414,38 @@ button.pc-chip {
     color: var(--text-primary);
 }
 
-.pc-names button {
+.pc-names textarea {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    resize: vertical;
+}
+
+.pc-names button,
+.pc-names-hint {
     grid-column: 1 / -1;
+}
+
+/* 참가자 · 탈출 */
+.pc-roster {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+}
+
+.pc-members {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.pc-who {
+    margin-top: 0.75rem;
+}
+
+.pc-warn + .pc-roster {
+    margin-top: 0.75rem;
 }
 
 .pc-hist {
@@ -544,6 +575,10 @@ button.pc-chip {
     .pc-btn.big {
         flex: 1 1 100%;
         padding: 0.75rem 1rem;
+    }
+
+    .pc-members .pc-btn.big {
+        flex: 0 1 auto;
     }
 
     .pc-answer {

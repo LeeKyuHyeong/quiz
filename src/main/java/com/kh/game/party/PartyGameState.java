@@ -12,6 +12,7 @@ import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 
 /**
@@ -31,6 +32,17 @@ public class PartyGameState implements PartyVersioned {
     private boolean practice;
     private Map<PartyTeam, String> teamNames = defaultTeamNames();
     private Map<PartyTeam, Integer> scores = zeroScores();
+
+    /** 팀별 참가자 이름(팀 안에서 유일). 비어 있으면 명단 없이 점수만 쓴다. */
+    private Map<PartyTeam, List<String>> rosters = emptyRosters();
+    /** 이번 판에서 탈출한 순서. 두 팀이 한 줄에 섞여 있어 어느 팀이 먼저 전원 탈출했는지도 여기서 나온다. */
+    private List<Escape> escapes = new ArrayList<>();
+    /** 1 = 1판, 3 = 3판 2선. */
+    private int bestOf = 1;
+    /** 끝난 판(연습경기 제외). 종료 화면이 떠 있는 판도 들어 있다. */
+    private List<SetResult> sets = new ArrayList<>();
+    /** 선물 순서가 끝까지 같을 때 쓰는 추첨 씨앗. 게임마다 한 번 정해져 다시 계산해도 결과가 같다. */
+    private long lotSeed = new Random().nextLong();
 
     private Question question;
     private int hintsOpened;
@@ -59,6 +71,37 @@ public class PartyGameState implements PartyVersioned {
         scores.put(PartyTeam.A, 0);
         scores.put(PartyTeam.B, 0);
         return scores;
+    }
+
+    private static Map<PartyTeam, List<String>> emptyRosters() {
+        Map<PartyTeam, List<String>> rosters = new EnumMap<>(PartyTeam.class);
+        for (PartyTeam team : PartyTeam.values()) {
+            rosters.put(team, new ArrayList<>());
+        }
+        return rosters;
+    }
+
+    /** round 는 탈출을 기록한 라운드 — 정답 공개 화면이 "이번에 탈출한 사람"을 고를 때 쓴다. */
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Escape {
+        private PartyTeam team;
+        private String name;
+        private int round;
+    }
+
+    /** winner 가 null 이면 무승부. */
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class SetResult {
+        private PartyTeam winner;
+        private List<Escape> escapes = new ArrayList<>();
     }
 
     /** 뽑힌 문제의 사본. itemId·songId 중 하나만 있다. */

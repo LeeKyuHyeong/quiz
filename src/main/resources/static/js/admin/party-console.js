@@ -39,10 +39,10 @@
 
     const PHASE_LABEL = {
         WAIT: '대기', READY: '뽑음 · 아직 안 띄움', SHOW: '문제 표시 중',
-        REVEAL: '정답 공개', SCORES: '점수판', END: '종료'
+        REVEAL: '정답 공개', SCORES: '점수판', END: '종료', GIFT: '선물 순서'
     };
     const BOARD_LABEL = {
-        WAIT: '대기 화면', SHOW: '문제 표시', REVEAL: '정답 공개', SCORES: '점수판', END: '종료 화면'
+        WAIT: '대기 화면', SHOW: '문제 표시', REVEAL: '정답 공개', SCORES: '점수판', END: '종료 화면', GIFT: '선물 순서'
     };
     const DIFFICULTY = { 1: '난이도 하', 2: '난이도 중', 3: '난이도 상' };
     const PICKABLE = ['WAIT', 'READY', 'SCORES'];
@@ -55,6 +55,7 @@
     let lastPlayerSeq = null;
     let playerMode = loadPlayerMode();
     let namesDirty = false;  // 팀 이름 칸을 고치는 중이면 폴링이 덮어쓰지 않는다
+    let membersDirty = false;  // 참가자 칸도 같다
 
     // YouTube 플레이어 — 처음 필요할 때 만든다
     let ytStarted = false;
@@ -152,6 +153,8 @@
             $('pcCorrect' + team).textContent = teamName(team) + ' 정답';
             $('pcWrong' + team).textContent = teamName(team) + ' 오답';
             if (!namesDirty) $('pcName' + team).value = teamName(team);
+            if (!membersDirty) $('pcMembers' + team).value = membersText(team);
+            $('pcMembers' + team).placeholder = teamName(team) + ' 참가자';
         });
 
         $('pcPick').hidden = !PICKABLE.includes(phase);
@@ -162,6 +165,8 @@
         renderReveal(phase);
         renderEnd(phase);
         renderSide(phase);
+        renderMatch(phase);
+        renderRoster(phase);
         setBusy(busy);
     }
 
@@ -324,22 +329,100 @@
         if (phase !== 'REVEAL' || !state.board.reveal) return;
         const reveal = state.board.reveal;
         $('pcRevealStatus').textContent = '보드: ' + reveal.answer + ' · '
-            + (reveal.scoringTeam ? teamName(reveal.scoringTeam) + ' +1' : '못 맞힘');
+            + (reveal.scoringTeam ? teamName(reveal.scoringTeam) + ' +1' : '못 맞힘')
+            + (reveal.escapee ? ' · ' + reveal.escapee + ' 탈출(' + reveal.escapeOrder + '번째)' : '');
+
+        // 맞힌 사람 고르기: 아직 안 나간 사람 + 이번에 나간 사람(다시 누르면 취소)
+        const team = reveal.scoringTeam;
+        const members = team ? state.board.rosters[team] : [];
+        $('pcWho').hidden = members.length === 0;
+        if (members.length === 0) return;
+        $('pcWhoTitle').textContent = reveal.escapee ? '잘못 눌렀으면 이름을 다시 누르세요' : '누가 맞혔나요? 이름을 누르면 탈출';
+        $('pcWhoNames').replaceChildren(...members
+            .filter((member) => member.order === null || member.name === reveal.escapee)
+            .map((member) => memberButton(team, member, 'big')));
     }
 
     function renderEnd(phase) {
-        $('pcEnd').hidden = phase !== 'END';
-        if (phase !== 'END') return;
-        const scores = state.board.scores;
-        $('pcEndStatus').textContent = (state.board.practice ? '연습경기 ' : '최종 ') + teamName('A') + ' ' + scores.A + ' : ' + scores.B + ' ' + teamName('B')
-            + (state.board.practice ? ' — 오른쪽 [본게임 시작]' : ' — 다음 판은 설정의 [새 게임]');
+        const ended = phase === 'END' || phase === 'GIFT';
+        $('pcEnd').hidden = !ended;
+        if (!ended) return;
+        const board = state.board;
+        const match = board.match;
+        const more = !board.practice && !match.over;
+        const hasRoster = board.rosters.A.length + board.rosters.B.length > 0;
+        $('pcEndTitle').textContent = phase === 'GIFT' ? '선물 순서 — 보드에 보임'
+            : board.practice ? '연습경기 종료' : match.over ? '모든 판 종료' : match.setNumber + '번째 판 종료';
+        $('pcEndStatus').textContent = (match.winner ? teamName(match.winner) + ' 승리' : '무승부')
+            + ' · 점수 ' + teamName('A') + ' ' + board.scores.A + ' : ' + board.scores.B + ' ' + teamName('B')
+            + (match.bestOf > 1 && !board.practice ? ' · 승수 ' + match.wins.A + ' : ' + match.wins.B : '')
+            + (board.practice ? ' — 오른쪽 [본게임 시작]'
+                : more ? '' : hasRoster ? '' : ' — 참가자를 저장하면 선물 순서를 볼 수 있음');
+        $('pcNextSet').hidden = !more;
+        $('pcGifts').hidden = phase !== 'END' || !match.over || !hasRoster;
+        $('pcGiftsHide').hidden = phase !== 'GIFT';
+        $('pcEndUndo').hidden = phase !== 'END';
+    }
+
+    function renderMatch(phase) {
+        const board = state.board;
+        const match = board.match;
+        const ended = phase === 'END' || phase === 'GIFT';
+        const cleared = ['A', 'B'].filter((team) => board.rosters[team].length > 0
+            && board.rosters[team].every((member) => member.order !== null));
+        $('pcMatchStatus').textContent = (board.practice ? '연습경기 — 승수에 안 들어감'
+            : match.bestOf === 1 ? '1판'
+                : '3판 2선 · ' + match.setNumber + '번째 판 · ' + teamName('A') + ' ' + match.wins.A + '승 : '
+                    + match.wins.B + '승 ' + teamName('B'))
+            + (!ended && cleared.length > 0 ? ' · ' + teamName(state.leader) + ' 전원 탈출 → [이 판 끝내기]' : '');
+        $('pcMatchStatus').classList.toggle('free', !ended && cleared.length > 0);
+        $('pcBestOf1').classList.toggle('primary', match.bestOf === 1);
+        $('pcBestOf3').classList.toggle('primary', match.bestOf === 3);
+        setEnabled($('pcBestOf1'), phase !== 'GIFT');
+        setEnabled($('pcBestOf3'), phase !== 'GIFT');
+        $('pcEndSet').dataset.confirm = '이 판을 끝낼까요? 결과: '
+            + (state.leader ? teamName(state.leader) + ' 승리' : '무승부')
+            + (cleared.length > 0 ? ' (먼저 전원 탈출)' : ' (점수 기준 — 아직 전원 탈출한 팀이 없음)');
+        setEnabled($('pcEndSet'), !ended && phase !== 'SHOW');
+    }
+
+    function renderRoster(phase) {
+        const board = state.board;
+        const teams = ['A', 'B'].filter((team) => board.rosters[team].length > 0);
+        $('pcRosterCard').hidden = teams.length === 0;
+        const mismatches = [];
+        ['A', 'B'].forEach((team) => {
+            const members = board.rosters[team];
+            const escaped = members.filter((member) => member.order !== null).length;
+            $('pcRosterTitle' + team).textContent = teamName(team) + ' ' + escaped + '/' + members.length;
+            $('pcRoster' + team).replaceChildren(...members.map((member) => memberButton(team, member, 'sm')));
+            if (members.length > 0 && escaped !== board.scores[team]) {
+                mismatches.push(teamName(team) + ' ' + board.scores[team] + '점, 탈출 ' + escaped + '명');
+            }
+        });
+        // 정답을 누른 직후에는 이름을 고르기 전이라 다른 게 당연하다 — 정답 공개 카드가 이미 묻고 있다
+        $('pcRosterWarn').hidden = mismatches.length === 0 || phase === 'REVEAL';
+        $('pcRosterWarn').textContent = '점수와 탈출 수가 다릅니다: ' + mismatches.join(' · ');
+    }
+
+    /** 이름 버튼. 안 나갔으면 탈출, 나갔으면 취소. */
+    function memberButton(team, member, size) {
+        const escaped = member.order !== null;
+        const button = el('button', 'pc-btn ' + size + ' ' + (escaped ? 'team-' : 'ghost-') + team.toLowerCase(),
+            (escaped ? member.order + ' · ' : '') + member.name);
+        button.type = 'button';
+        button.dataset.act = escaped ? 'escape-cancel' : 'escape';
+        button.dataset.team = team;
+        button.dataset.name = member.name;
+        setEnabled(button, state.phase !== 'END' && state.phase !== 'GIFT');
+        return button;
     }
 
     function renderSide(phase) {
         const boardPhase = state.board.phase;
         $('pcBoardStatus').textContent = (BOARD_LABEL[boardPhase] || boardPhase)
             + (phase === 'READY' ? ' (뽑은 문제는 아직 TV 에 안 보임)' : '');
-        setEnabled($('pcScoresBtn'), phase !== 'SHOW' && phase !== 'END' && phase !== 'SCORES');
+        setEnabled($('pcScoresBtn'), !['SHOW', 'END', 'SCORES', 'GIFT'].includes(phase));
         setEnabled($('pcWaitBtn'), phase === 'SCORES' || phase === 'END');
 
         const practice = state.board.practice;
@@ -482,6 +565,7 @@
             button.disabled = busy || loggedOut || button.dataset.off === '1';
         });
         $('pcNamesSave').disabled = busy || loggedOut;
+        $('pcMembersSave').disabled = busy || loggedOut;
     }
 
     function countOf(category, sub) {
@@ -506,6 +590,10 @@
 
     function teamName(team) {
         return (state && state.board.teamNames[team]) || team;
+    }
+
+    function membersText(team) {
+        return state.board.rosters[team].map((member) => member.name).join('\n');
     }
 
     function otherTeam(team) {
@@ -558,6 +646,8 @@
         if (button.dataset.delta) params.delta = button.dataset.delta;
         if (button.dataset.keepUsed) params.keepUsed = button.dataset.keepUsed;
         if (button.dataset.practice) params.practice = button.dataset.practice;
+        if (button.dataset.name) params.name = button.dataset.name;
+        if (button.dataset.bestOf) params.bestOf = button.dataset.bestOf;
         act(action, params);
     });
 
@@ -573,6 +663,20 @@
             namesDirty = false;
             render();
             showNotice('팀 이름을 저장했습니다 — 보드에 바로 반영됩니다');
+        }
+    });
+
+    ['A', 'B'].forEach((team) => {
+        $('pcMembers' + team).addEventListener('input', () => {
+            membersDirty = !state || ['A', 'B'].some((each) => $('pcMembers' + each).value !== membersText(each));
+        });
+    });
+    $('pcMembersSave').addEventListener('click', async () => {
+        const saved = await act('rosters', { namesA: $('pcMembersA').value, namesB: $('pcMembersB').value });
+        if (saved) {
+            membersDirty = false;
+            render();
+            showNotice('참가자를 저장했습니다 — 보드에 바로 반영됩니다');
         }
     });
 

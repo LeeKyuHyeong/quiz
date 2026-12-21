@@ -12,11 +12,14 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -33,6 +36,8 @@ public class PartyGameService {
     public static final String SONG = "SONG";
     public static final String ALL = "전체";
     static final int TEAM_NAME_MAX = 10;
+    static final int MEMBER_NAME_MAX = 8;
+    static final int ROSTER_MAX = 10;
     private static final String IMAGE_URL_PREFIX = "/admin/party/images/";
 
     private final PartyItemRepository partyItemRepository;
@@ -181,7 +186,9 @@ public class PartyGameService {
 
     public synchronized void adjustScore(PartyTeam team, int delta) {
         PartyGameState state = holder.get();
+        requireNotGift(state);
         state.getScores().merge(team, delta, (current, change) -> Math.max(0, current + change));
+        refreshEndedSet(state);
         commit(state);
     }
 
@@ -239,6 +246,7 @@ public class PartyGameService {
 
     public synchronized void showScores() {
         PartyGameState state = holder.get();
+        requireNotGift(state);
         if (state.getPhase() == PartyPhase.SHOW || state.getPhase() == PartyPhase.END) {
             throw new PartyGameException(state.getPhase() == PartyPhase.SHOW
                     ? "판정을 먼저 끝내세요" : "게임이 끝났습니다");
@@ -249,24 +257,32 @@ public class PartyGameService {
         commit(state);
     }
 
-    /** 점수판에서 대기로. 잘못 누른 종료도 여기로 되돌린다 — 점수·이력·낸 문제는 그대로다. */
+    /** 점수판에서 대기로. 잘못 누른 종료도 여기로 되돌린다 — 점수·이력·낸 문제는 그대로고 그 판의 승수만 빠진다. */
     public synchronized void backToWait() {
         PartyGameState state = holder.get();
         if (state.getPhase() != PartyPhase.SCORES && state.getPhase() != PartyPhase.END) {
             throw new PartyGameException("점수판이나 종료 화면이 떠 있지 않습니다");
         }
+        if (hasEndedSet(state)) {
+            state.getSets().remove(state.getSets().size() - 1);
+        }
         state.setPhase(PartyPhase.WAIT);
         commit(state);
     }
 
+    /** 이 판을 끝낸다. 이긴 팀에 1승이 붙는다(연습경기는 안 붙음). */
     public synchronized void end() {
-        PartyGameState state = holder.get();
+        PartyGameState state = requireSetRunning();
         if (state.getPhase() == PartyPhase.SHOW) {
             throw new PartyGameException("판정을 먼저 끝내세요");
         }
         releaseUnshown(state);
         clearQuestion(state);
         state.setPhase(PartyPhase.END);
+        if (!state.isPractice()) {
+            state.getSets().add(new PartyGameState.SetResult(PartyMatch.winner(state),
+                    new ArrayList<>(state.getEscapes())));
+        }
         commit(state);
         log.info("Party game ended: rounds={} scoreA={} scoreB={}", state.getRound(),
                 state.getScores().get(PartyTeam.A), state.getScores().get(PartyTeam.B));
@@ -297,9 +313,14 @@ public class PartyGameService {
             state.getUsedSongIds().addAll(previous.getUsedSongIds());
             carried = true;
         }
-        // 팀 이름은 게임 기록이 아니라 설정이다 — 어느 새 게임에서도 남긴다
+        // 팀 이름·명단·판 수는 게임 기록이 아니라 설정이다 — 어느 새 게임에서도 남긴다
         if (!state.getTeamNames().equals(previous.getTeamNames())) {
             state.getTeamNames().putAll(previous.getTeamNames());
+            carried = true;
+        }
+        if (!state.getRosters().equals(previous.getRosters()) || state.getBestOf() != previous.getBestOf()) {
+            state.setRosters(previous.getRosters());
+            state.setBestOf(previous.getBestOf());
             carried = true;
         }
         if (carried) {
@@ -327,6 +348,170 @@ public class PartyGameService {
             throw new PartyInputException("팀 이름은 1~" + TEAM_NAME_MAX + "자로 정해 주세요");
         }
         return name;
+    }
+
+    // ---------- 명단·탈출 ----------
+
+    /**
+     * 팀별 명단을 바꾼다. 게임 도중에도 된다 — 사라진 이름과 새 이름의 수가 같으면 오타를 고친 것으로 보고
+     * 탈출 기록을 새 이름으로 옮긴다. 탈출한 사람을 빼는 것은 거부한다.
+     */
+    public synchronized void setRosters(String namesA, String namesB) {
+        Map<PartyTeam, List<String>> next = new EnumMap<>(PartyTeam.class);
+        next.put(PartyTeam.A, parseRoster(namesA));
+        next.put(PartyTeam.B, parseRoster(namesB));
+        PartyGameState state = holder.get();
+        requireNotGift(state);
+
+        Map<PartyTeam, Map<String, String>> renamed = new EnumMap<>(PartyTeam.class);
+        for (PartyTeam team : PartyTeam.values()) {
+            renamed.put(team, renames(state, team, next.get(team)));
+        }
+        Stream.concat(state.getEscapes().stream(), state.getSets().stream().flatMap(set -> set.getEscapes().stream()))
+                .distinct()  // 종료 화면의 판은 지금 판과 같은 기록을 가리킨다 — 두 번 바꾸지 않게
+                .forEach(escape -> escape.setName(
+                        renamed.get(escape.getTeam()).getOrDefault(escape.getName(), escape.getName())));
+        state.setRosters(next);
+        refreshEndedSet(state);
+        commit(state);
+    }
+
+    private static Map<String, String> renames(PartyGameState state, PartyTeam team, List<String> next) {
+        List<String> current = state.getRosters().get(team);
+        List<String> removed = current.stream().filter(name -> !next.contains(name)).toList();
+        List<String> added = next.stream().filter(name -> !current.contains(name)).toList();
+        Map<String, String> renames = new LinkedHashMap<>();
+        if (removed.size() == added.size()) {
+            for (int i = 0; i < removed.size(); i++) {
+                renames.put(removed.get(i), added.get(i));
+            }
+            return renames;
+        }
+        List<String> escaped = PartyMatch.escaped(state.getEscapes(), team);
+        removed.stream().filter(escaped::contains).findFirst().ifPresent(name -> {
+            throw new PartyGameException("이미 탈출한 사람은 명단에서 뺄 수 없습니다: " + name);
+        });
+        return renames;
+    }
+
+    private static List<String> parseRoster(String raw) {
+        List<String> names = Stream.of((raw == null ? "" : raw).split("[\r\n,]"))
+                .map(String::strip).filter(name -> !name.isEmpty()).toList();
+        if (names.size() > ROSTER_MAX) {
+            throw new PartyInputException("한 팀은 " + ROSTER_MAX + "명까지입니다");
+        }
+        Set<String> seen = new HashSet<>();
+        for (String name : names) {
+            if (name.codePointCount(0, name.length()) > MEMBER_NAME_MAX) {
+                throw new PartyInputException("이름은 " + MEMBER_NAME_MAX + "자까지입니다: " + name);
+            }
+            if (!seen.add(name)) {
+                throw new PartyInputException("같은 팀에 같은 이름이 있습니다: " + name);
+            }
+        }
+        return new ArrayList<>(names);
+    }
+
+    /** 점수는 건드리지 않는다 — 점수는 [팀 정답]과 ± 가, 탈출은 이름이 맡는다. */
+    public synchronized void escape(PartyTeam team, String name) {
+        PartyGameState state = requireSetRunning();
+        if (!state.getRosters().get(team).contains(name)) {
+            throw new PartyInputException("명단에 없는 이름입니다: " + name);
+        }
+        if (PartyMatch.escaped(state.getEscapes(), team).contains(name)) {
+            throw new PartyGameException("이미 탈출한 사람입니다: " + name);
+        }
+        state.getEscapes().add(new PartyGameState.Escape(team, name, state.getRound()));
+        commit(state);
+    }
+
+    /** 잘못 누른 탈출을 되돌린다. 뒤 번호는 저절로 당겨진다. */
+    public synchronized void cancelEscape(PartyTeam team, String name) {
+        PartyGameState state = requireSetRunning();
+        if (!state.getEscapes().removeIf(escape -> escape.getTeam() == team && escape.getName().equals(name))) {
+            throw new PartyGameException("탈출하지 않은 사람입니다: " + name);
+        }
+        commit(state);
+    }
+
+    // ---------- 판·선물 순서 ----------
+
+    /** 1판을 끝낸 뒤 3판 2선으로 늘리거나, 첫 판만 하고 1판으로 줄일 수 있다. */
+    public synchronized void setBestOf(int bestOf) {
+        if (bestOf != 1 && bestOf != 3) {
+            throw new PartyInputException("1판이나 3판 2선만 됩니다");
+        }
+        PartyGameState state = holder.get();
+        requireNotGift(state);
+        boolean onlyFirstSetEnded = state.getPhase() == PartyPhase.END && state.getSets().size() == 1;
+        if (bestOf == 1 && !state.getSets().isEmpty() && !onlyFirstSetEnded) {
+            throw new PartyGameException("둘째 판부터는 1판으로 줄일 수 없습니다");
+        }
+        state.setBestOf(bestOf);
+        commit(state);
+    }
+
+    /** 다음 판. 점수·라운드·탈출·이력만 비우고 이름·승수·낸 문제는 남긴다. */
+    public synchronized void nextSet() {
+        PartyGameState previous = holder.get();
+        if (previous.getPhase() != PartyPhase.END || previous.isPractice()) {
+            throw new PartyGameException("본게임 한 판을 끝낸 뒤에만 다음 판을 시작합니다");
+        }
+        if (PartyMatch.over(previous)) {
+            throw new PartyGameException("모든 판이 끝났습니다. 새 게임을 시작하세요");
+        }
+        newGame(true);
+        PartyGameState state = holder.get();
+        state.setSets(previous.getSets());
+        state.setLotSeed(previous.getLotSeed());
+        commit(state);
+    }
+
+    public synchronized void showGifts() {
+        PartyGameState state = holder.get();
+        if (state.getPhase() != PartyPhase.END || state.isPractice() || !PartyMatch.over(state)) {
+            throw new PartyGameException("모든 판을 끝낸 뒤에만 선물 순서를 보여 줍니다");
+        }
+        if (state.getRosters().values().stream().allMatch(List::isEmpty)) {
+            throw new PartyGameException("명단이 없어 선물 순서를 정할 수 없습니다");
+        }
+        state.setPhase(PartyPhase.GIFT);
+        commit(state);
+    }
+
+    public synchronized void hideGifts() {
+        PartyGameState state = holder.get();
+        if (state.getPhase() != PartyPhase.GIFT) {
+            throw new PartyGameException("선물 순서 화면이 떠 있지 않습니다");
+        }
+        state.setPhase(PartyPhase.END);
+        commit(state);
+    }
+
+    private PartyGameState requireSetRunning() {
+        PartyGameState state = holder.get();
+        if (state.getPhase() == PartyPhase.END || state.getPhase() == PartyPhase.GIFT) {
+            throw new PartyGameException("이미 끝난 판입니다. 고치려면 대기로 되돌리세요");
+        }
+        return state;
+    }
+
+    private static void requireNotGift(PartyGameState state) {
+        if (state.getPhase() == PartyPhase.GIFT) {
+            throw new PartyGameException("선물 순서 화면입니다. 결과 화면으로 돌아간 뒤 하세요");
+        }
+    }
+
+    /** 종료 화면의 판이 승수에 들어 있는가(연습경기와 옛 상태 파일은 아니다). */
+    private static boolean hasEndedSet(PartyGameState state) {
+        return state.getPhase() == PartyPhase.END && !state.isPractice() && !state.getSets().isEmpty();
+    }
+
+    /** 종료 화면에서 점수나 명단을 고치면 그 판의 승패도 다시 정한다. */
+    private static void refreshEndedSet(PartyGameState state) {
+        if (hasEndedSet(state)) {
+            state.getSets().get(state.getSets().size() - 1).setWinner(PartyMatch.winner(state));
+        }
     }
 
     /**
@@ -357,8 +542,11 @@ public class PartyGameService {
             hints = List.copyOf(question.getHints().subList(0, state.getHintsOpened()));
         }
         if (onBoard && phase == PartyPhase.REVEAL) {
+            PartyGameState.Escape escape = escapeOfThisRound(state);
             reveal = new PartyBoardView.Reveal(question.getAnswer(), question.getDetail(), question.getSource(),
-                    name(state.getScoringTeam()));
+                    name(state.getScoringTeam()), escape == null ? null : escape.getName(),
+                    escape == null ? null
+                            : PartyMatch.escaped(state.getEscapes(), escape.getTeam()).indexOf(escape.getName()) + 1);
         }
 
         // 두 팀 모두 오답: 재생형은 끝까지 들으며 자유 도전, 정지형은 MC 가 [못 맞힘] (plan §4-2)
@@ -366,7 +554,17 @@ public class PartyGameService {
 
         Map<String, String> teamNames = new LinkedHashMap<>();
         Map<String, Integer> scores = new LinkedHashMap<>();
+        Map<String, List<PartyBoardView.Member>> rosters = new LinkedHashMap<>();
+        Map<String, List<PartyBoardView.Gift>> gifts = new LinkedHashMap<>();
         for (PartyTeam team : PartyTeam.values()) {
+            List<String> escaped = PartyMatch.escaped(state.getEscapes(), team);
+            rosters.put(team.name(), state.getRosters().get(team).stream()
+                    .map(member -> new PartyBoardView.Member(member,
+                            escaped.contains(member) ? escaped.indexOf(member) + 1 : null))
+                    .toList());
+            if (phase == PartyPhase.GIFT) {
+                gifts.put(team.name(), PartyMatch.giftOrder(state, team));
+            }
             teamNames.put(team.name(), state.getTeamNames().get(team));
             scores.put(team.name(), state.getScores().get(team));
         }
@@ -378,7 +576,26 @@ public class PartyGameService {
                 new PartyBoardView.Player(state.getPlayerSeq(), onBoard ? state.getPlayerCmd() : null),
                 onBoard ? state.getTimerStartedAt() : null,
                 onBoard && state.getTimerStartedAt() != null
-                        ? (int) Duration.between(state.getTimerStartedAt(), LocalDateTime.now()).toSeconds() : null);
+                        ? (int) Duration.between(state.getTimerStartedAt(), LocalDateTime.now()).toSeconds() : null,
+                rosters, matchView(state), gifts);
+    }
+
+    private static PartyBoardView.Match matchView(PartyGameState state) {
+        boolean ended = state.getPhase() == PartyPhase.END || state.getPhase() == PartyPhase.GIFT;
+        boolean over = ended && !state.isPractice() && PartyMatch.over(state);
+        Map<String, Integer> wins = new LinkedHashMap<>();
+        PartyMatch.wins(state).forEach((team, count) -> wins.put(team.name(), count));
+        int finished = state.getSets().size();
+        return new PartyBoardView.Match(state.getBestOf(), ended ? Math.max(1, finished) : finished + 1, wins,
+                ended ? name(PartyMatch.winner(state)) : null, over,
+                over ? name(PartyMatch.seriesWinner(state)) : null);
+    }
+
+    /** 정답 공개 화면에 함께 띄울, 이번 라운드에 탈출한 득점 팀 사람. 여럿이면 마지막. */
+    private static PartyGameState.Escape escapeOfThisRound(PartyGameState state) {
+        return state.getEscapes().stream()
+                .filter(escape -> escape.getTeam() == state.getScoringTeam() && escape.getRound() == state.getRound())
+                .reduce((first, second) -> second).orElse(null);
     }
 
     private static PartyBoardView.Item toItem(PartyGameState.Question question) {
@@ -400,7 +617,7 @@ public class PartyGameService {
                 state.getHintsOpened(), question.getDifficulty());
         return new PartyConsoleView(state.getPhase().name(), boardView(), card,
                 question == null ? null : toItem(question),
-                List.copyOf(state.getHistory()));
+                List.copyOf(state.getHistory()), name(PartyMatch.winner(state)));
     }
 
     // ---------- 내부 ----------
@@ -417,7 +634,7 @@ public class PartyGameService {
         if (state.getPhase() == PartyPhase.SHOW) {
             throw new PartyGameException("판정을 먼저 끝내세요");
         }
-        if (state.getPhase() == PartyPhase.END) {
+        if (state.getPhase() == PartyPhase.END || state.getPhase() == PartyPhase.GIFT) {
             throw new PartyGameException("게임이 끝났습니다. 새 게임을 시작하세요");
         }
     }

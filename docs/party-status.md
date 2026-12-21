@@ -56,6 +56,7 @@
 - 본게임 `/admin/party/` + `pick`(category, subCategory — `SONG` 이면 노래) · `show` · `cancel` · `play` · `pause` · `restart` · `hint` · `wrong`(team) · `correct`(team) · `miss` · `score`(team, delta) · `next` · `scores` · `wait` · `new`(**keepUsed** 필수) · `end`
 - 스피드 `/admin/party/speed/` + `setup`(topic 여러 개 가능, limitA, limitB, mode, **wordOnBoard** 필수) · `start`(team) · `correct` · `pass` · `undo` · `finish` · `rematch` · `reset`
 - 팀 이름 `POST /admin/party/teams`(version, nameA, nameB — 1~10자, 서로 다르게. 새 게임·재시작 뒤에도 유지)
+- 명단·판(12-21, plan §4-6) `/admin/party/` + `rosters`(namesA, namesB — 줄바꿈·쉼표) · `escape`·`escape-cancel`(team, name) · `best-of`(bestOf 1·3) · `next-set` · `gifts` · `gifts-hide`. 상태에 `rosters`·`match`·`gifts`, 콘솔에 `leader`(지금 끝내면 이기는 팀). 단계 `END → GIFT`. `wait` 로 종료를 되돌리면 그 판의 승수도 빠지고, 끝난 판의 `end` 는 409
 - 올리기 `POST /admin/party/items/import`(multipart `file`, UTF-8 TSV) → `{created, updated, errors:[{line, reason}], missing:[{id, category, answer}]}` · 사진 `GET /admin/party/images/<파일명>`
 - 문제 목록 `GET /admin/party/items/list?category=`(정답 포함 — MC 전용, `status` PLAYABLE·OFF·INCOMPLETE + `reason`) · 숨기기 `POST /admin/party/items/{id}/use`(useYn=Y|N, version 없음 — 게임 상태가 아님)
 - 성공 200 `{success:true, state:<콘솔 상태>, remaining|topics:{…}}` · 값이 틀림 400 · 지금 할 수 없음 409 `{success:false, message}` · 화면이 낡음 409 `{…, stale:true}`

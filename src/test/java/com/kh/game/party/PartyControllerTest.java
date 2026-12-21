@@ -514,6 +514,57 @@ class PartyControllerTest {
     }
 
     @Test
+    @DisplayName("[정상] 명단 → 3판 2선 → 탈출 → 판 종료 → 다음 판 → 선물 순서가 경로로 이어진다")
+    void playsMatchThroughPaths() throws Exception {
+        try {
+            mockMvc.perform(act("rosters").param("namesA", "가\n나").param("namesB", "다\n라"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.state.board.rosters.A[1].name").value("나"));
+            mockMvc.perform(act("best-of").param("bestOf", "3"))
+                    .andExpect(jsonPath("$.state.board.match.bestOf").value(3));
+            for (int set = 1; set <= 2; set++) {
+                mockMvc.perform(act("escape").param("team", "B").param("name", "라"))
+                        .andExpect(jsonPath("$.state.board.rosters.B[1].order").value(1));
+                mockMvc.perform(act("escape-cancel").param("team", "B").param("name", "라"))
+                        .andExpect(jsonPath("$.state.board.rosters.B[1].order").doesNotExist());
+                mockMvc.perform(act("escape").param("team", "B").param("name", "라")).andExpect(status().isOk());
+                mockMvc.perform(act("escape").param("team", "B").param("name", "다"))
+                        .andExpect(jsonPath("$.state.leader").value("B"));
+                mockMvc.perform(act("end")).andExpect(jsonPath("$.state.board.match.wins.B").value(set));
+                if (set == 1) {
+                    mockMvc.perform(act("gifts")).andExpect(status().isConflict());
+                    mockMvc.perform(act("next-set")).andExpect(jsonPath("$.state.board.match.setNumber").value(2));
+                }
+            }
+            mockMvc.perform(act("gifts"))
+                    .andExpect(jsonPath("$.state.board.phase").value("GIFT"))
+                    .andExpect(jsonPath("$.state.board.gifts.B[0].name").value("라"));
+            mockMvc.perform(act("gifts-hide")).andExpect(jsonPath("$.state.board.phase").value("END"));
+        } finally {
+            gameService.newGame();
+            gameService.setBestOf(1);
+            gameService.setRosters("", "");
+        }
+    }
+
+    @Test
+    @DisplayName("[권한] 명단·탈출·판·선물 순서 경로는 일반 회원이 쓸 수 없고 CSRF 토큰이 있어야 한다")
+    void matchPathsAreAdminOnly() throws Exception {
+        for (String path : List.of("rosters", "escape", "escape-cancel", "best-of", "next-set", "gifts", "gifts-hide")) {
+            MockHttpServletRequestBuilder asMember = post("/admin/party/" + path)
+                    .param("version", String.valueOf(version())).param("namesA", "가").param("namesB", "나")
+                    .param("team", "A").param("name", "가").param("bestOf", "3");
+            mockMvc.perform(asMember.with(member()).with(csrf())).andExpect(status().isForbidden());
+            mockMvc.perform(post("/admin/party/" + path).param("version", String.valueOf(version()))
+                    .param("namesA", "가").param("namesB", "나").with(admin())).andExpect(status().isForbidden());
+        }
+        assertThat(gameService.boardView().rosters().get("A")).isEmpty();
+        mockMvc.perform(act("rosters").param("namesA", "가,가").param("namesB", ""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("같은 이름")));
+    }
+
+    @Test
     @DisplayName("[정상] 문제 목록은 대분류별로 상태(낼 수 있음·꺼짐·미완성과 이유)를 보여 준다")
     void listsItemsWithStatus() throws Exception {
         upload(row("SOUND", "CM송", "AUDIO", "초코파이"),

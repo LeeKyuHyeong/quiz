@@ -115,6 +115,10 @@
                     <section class="pc-card" id="pcReveal" hidden>
                         <h3>정답 공개됨</h3>
                         <div class="pc-status" id="pcRevealStatus"></div>
+                        <div class="pc-who" id="pcWho" hidden>
+                            <div class="pc-muted" id="pcWhoTitle"></div>
+                            <div class="pc-members" id="pcWhoNames"></div>
+                        </div>
                         <div class="pc-row">
                             <button type="button" class="pc-btn primary big" data-act="next">다음 라운드 →</button>
                         </div>
@@ -122,10 +126,13 @@
 
                     <!-- 종료 -->
                     <section class="pc-card" id="pcEnd" hidden>
-                        <h3>게임 종료</h3>
+                        <h3 id="pcEndTitle">판 종료</h3>
                         <div class="pc-status" id="pcEndStatus"></div>
                         <div class="pc-row">
-                            <button type="button" class="pc-btn" data-act="wait">잘못 눌렀음 — 대기로 복귀</button>
+                            <button type="button" class="pc-btn primary big" data-act="next-set" id="pcNextSet">다음 판 시작 →</button>
+                            <button type="button" class="pc-btn primary big" data-act="gifts" id="pcGifts">선물 순서 보이기</button>
+                            <button type="button" class="pc-btn" data-act="gifts-hide" id="pcGiftsHide">결과 화면으로</button>
+                            <button type="button" class="pc-btn" data-act="wait" id="pcEndUndo">잘못 눌렀음 — 대기로 복귀</button>
                         </div>
                     </section>
                 </div>
@@ -141,13 +148,39 @@
                     </section>
 
                     <section class="pc-card">
+                        <h3>판</h3>
+                        <div class="pc-status" id="pcMatchStatus"></div>
+                        <div class="pc-row">
+                            <button type="button" class="pc-btn sm" data-act="best-of" data-best-of="1" id="pcBestOf1">1판</button>
+                            <button type="button" class="pc-btn sm" data-act="best-of" data-best-of="3" id="pcBestOf3">3판 2선</button>
+                            <button type="button" class="pc-btn danger sm" data-act="end" id="pcEndSet"
+                                    data-confirm="이 판을 끝낼까요?">이 판 끝내기</button>
+                        </div>
+                    </section>
+
+                    <section class="pc-card" id="pcRosterCard" hidden>
+                        <h3>탈출 — 이름을 누르면 탈출, 다시 누르면 취소</h3>
+                        <div class="pc-warn" id="pcRosterWarn" hidden></div>
+                        <div class="pc-roster">
+                            <div>
+                                <div class="pc-muted" id="pcRosterTitleA"></div>
+                                <div class="pc-members" id="pcRosterA"></div>
+                            </div>
+                            <div>
+                                <div class="pc-muted" id="pcRosterTitleB"></div>
+                                <div class="pc-members" id="pcRosterB"></div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="pc-card">
                         <h3>연습경기</h3>
                         <div class="pc-status" id="pcPracticeStatus"></div>
                         <div class="pc-row">
                             <button type="button" class="pc-btn" id="pcPracticeStart" data-act="new" data-keep-used="true" data-practice="true"
-                                    data-confirm="연습경기를 시작할까요? 지금 점수·라운드는 0 이 되고, 보드에 '연습경기'가 표시됩니다.">연습경기 시작</button>
+                                    data-confirm="연습경기를 시작할까요? 지금 점수·라운드·탈출·승수는 0 이 되고, 보드에 '연습경기'가 표시됩니다.">연습경기 시작</button>
                             <button type="button" class="pc-btn primary" id="pcPracticeEnd" data-act="new" data-keep-used="true"
-                                    data-confirm="본게임을 시작할까요? 연습 점수는 0 이 되고, 연습 때 낸 문제는 다시 안 나옵니다." hidden>본게임 시작 →</button>
+                                    data-confirm="본게임을 시작할까요? 연습 점수·탈출은 0 이 되고, 연습 때 낸 문제는 다시 안 나옵니다." hidden>본게임 시작 →</button>
                         </div>
                     </section>
 
@@ -163,6 +196,12 @@
                             <input type="text" id="pcNameB" maxlength="10" aria-label="B팀 이름">
                             <button type="button" class="pc-btn sm" id="pcNamesSave">팀 이름 저장</button>
                         </div>
+                        <div class="pc-names">
+                            <textarea id="pcMembersA" rows="8" aria-label="A팀 참가자"></textarea>
+                            <textarea id="pcMembersB" rows="8" aria-label="B팀 참가자"></textarea>
+                            <button type="button" class="pc-btn sm" id="pcMembersSave">참가자 저장</button>
+                            <span class="pc-muted pc-names-hint">한 줄에 한 명(쉼표도 됨) · 이름 8자, 팀당 10명까지 · 적은 순서대로 보드에 나옴</span>
+                        </div>
                         <label class="pc-toggle">
                             <span>재생 담당</span>
                             <select id="pcPlayerMode">
@@ -173,13 +212,9 @@
                         <div class="pc-muted">휴대폰 콘솔일 때: 노트북에서 <a href="/admin/party/player" target="_blank" rel="noopener">플레이어 창 열기</a> → 여기 재생 담당을 "플레이어 창"으로</div>
                         <div class="pc-row">
                             <button type="button" class="pc-btn sm" data-act="new" data-keep-used="true"
-                                    data-confirm="새 게임을 시작할까요? 점수·라운드는 0 이 되고, 지금까지 낸 문제는 다시 안 나옵니다.">새 게임 · 이력 유지</button>
+                                    data-confirm="새 게임을 시작할까요? 점수·라운드·탈출·승수는 0 이 되고(이름은 남음), 지금까지 낸 문제는 다시 안 나옵니다.">새 게임 · 이력 유지</button>
                             <button type="button" class="pc-btn danger sm" data-act="new" data-keep-used="false"
-                                    data-confirm="전부 초기화할까요? 점수와 지금까지 낸 문제 기록이 모두 지워집니다.">전부 초기화</button>
-                        </div>
-                        <div class="pc-row">
-                            <button type="button" class="pc-btn danger sm" data-act="end"
-                                    data-confirm="게임을 종료할까요? 보드에 최종 점수가 뜹니다.">게임 종료</button>
+                                    data-confirm="전부 초기화할까요? 점수·승수와 지금까지 낸 문제 기록이 모두 지워집니다. 팀 이름과 참가자는 남습니다.">전부 초기화</button>
                         </div>
                         <div class="pc-row">
                             <a class="pc-btn sm" href="/admin/party/content" target="_blank" rel="noopener">문제 관리 (TSV 올리기 · 숨기기) ↗</a>

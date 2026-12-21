@@ -1,6 +1,7 @@
 package com.kh.game.party;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonSetter;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -12,6 +13,7 @@ import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 
 /**
@@ -30,11 +32,18 @@ public class PartyGameState implements PartyVersioned {
     /** 연습경기 중인가. 보드 표시용 — 규칙·점수 계산은 본게임과 같다. */
     private boolean practice;
     private Map<PartyTeam, String> teamNames = defaultTeamNames();
-    /** 맞힌 수 = 탈출한 사람 수. 0 ~ 팀 인원. */
     private Map<PartyTeam, Integer> scores = zeroScores();
-    private Map<PartyTeam, Integer> teamSizes = defaultTeamSizes();
-    /** 이긴 판 수. 전원 탈출하면 1승이고 scores 는 다음 판을 위해 0 으로 돌아간다. */
-    private Map<PartyTeam, Integer> wins = zeroScores();
+
+    /** 팀별 참가자 이름(팀 안에서 유일). 비어 있으면 명단 없이 점수만 쓴다. */
+    private Map<PartyTeam, List<String>> rosters = emptyRosters();
+    /** 이번 판에서 탈출한 순서. 두 팀이 한 줄에 섞여 있어 어느 팀이 먼저 전원 탈출했는지도 여기서 나온다. */
+    private List<Escape> escapes = new ArrayList<>();
+    /** 1 = 1판, 3 = 3판 2선. */
+    private int bestOf = 1;
+    /** 끝난 판(연습경기 제외). 종료 화면이 떠 있는 판도 들어 있다. 승수는 여기서만 센다(PartyMatch). */
+    private List<SetResult> sets = new ArrayList<>();
+    /** 선물 순서가 끝까지 같을 때 쓰는 추첨 씨앗. 게임마다 한 번 정해져 다시 계산해도 결과가 같다. */
+    private long lotSeed = new Random().nextLong();
 
     /** 다음 유형을 고를 팀. 아직 정한 적이 없으면 null — 그때는 스피드퀴즈에서 이긴 팀이 고른다. */
     private PartyTeam chooser;
@@ -61,14 +70,49 @@ public class PartyGameState implements PartyVersioned {
         return names;
     }
 
-    private static Map<PartyTeam, Integer> defaultTeamSizes() {
-        Map<PartyTeam, Integer> sizes = new EnumMap<>(PartyTeam.class);
-        sizes.put(PartyTeam.A, 8);
-        sizes.put(PartyTeam.B, 8);
-        return sizes;
+    private static Map<PartyTeam, List<String>> emptyRosters() {
+        Map<PartyTeam, List<String>> rosters = new EnumMap<>(PartyTeam.class);
+        for (PartyTeam team : PartyTeam.values()) {
+            rosters.put(team, new ArrayList<>());
+        }
+        return rosters;
     }
 
-    static Map<PartyTeam, Integer> zeroScores() {
+    /** 승수를 숫자(wins)로 두던 옛 상태 파일(늘 3판 2선)을 끝난 판으로 읽는다. 쓰지는 않는다. */
+    @JsonSetter("wins")
+    void readOldWins(Map<PartyTeam, Integer> wins) {
+        bestOf = 3;
+        wins.forEach((team, count) -> {
+            for (int i = 0; i < count; i++) {
+                sets.add(new SetResult(team, new ArrayList<>()));
+            }
+        });
+    }
+
+    /** round 는 탈출을 기록한 라운드 — 정답 공개 화면이 "이번에 탈출한 사람"을 고를 때 쓴다. */
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class Escape {
+        private PartyTeam team;
+        private String name;
+        private int round;
+    }
+
+    /** winner 가 null 이면 무승부. */
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class SetResult {
+        private PartyTeam winner;
+        private List<Escape> escapes = new ArrayList<>();
+    }
+
+    private static Map<PartyTeam, Integer> zeroScores() {
         Map<PartyTeam, Integer> scores = new EnumMap<>(PartyTeam.class);
         scores.put(PartyTeam.A, 0);
         scores.put(PartyTeam.B, 0);

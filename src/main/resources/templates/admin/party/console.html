@@ -14,7 +14,7 @@
 
             <div class="pc-grid">
                 <div class="pc-main">
-                    <!-- 헤더: 라운드 · 남은 인원 -->
+                    <!-- 헤더: 라운드 · 점수(남은 인원) -->
                     <section class="pc-card pc-head">
                         <div class="pc-head-info">
                             <span class="pc-chip practice" id="pcPracticeChip" hidden>연습경기</span>
@@ -23,17 +23,17 @@
                         </div>
                         <div class="pc-score">
                             <div class="pc-team a">
-                                <small id="pcTeamNameA">남팀</small><span class="pc-chip" id="pcWinsA">0승</span><b id="pcScoreA">8</b><small>명 남음</small>
+                                <small id="pcTeamNameA">남팀</small><span class="pc-chip" id="pcWinsA" hidden></span><b id="pcScoreA">0</b><small id="pcScoreNoteA">점</small>
                                 <span class="pc-pm">
-                                    <button type="button" class="pc-btn sm" data-act="score" data-team="A" data-delta="-1" aria-label="남은 인원 1명 늘리기">+</button>
-                                    <button type="button" class="pc-btn sm" data-act="score" data-team="A" data-delta="1" aria-label="남은 인원 1명 줄이기">−</button>
+                                    <button type="button" class="pc-btn sm" data-act="score" data-team="A" data-delta="1" aria-label="점수 1점 올리기">+</button>
+                                    <button type="button" class="pc-btn sm" data-act="score" data-team="A" data-delta="-1" aria-label="점수 1점 내리기">−</button>
                                 </span>
                             </div>
                             <div class="pc-team b">
-                                <small id="pcTeamNameB">여팀</small><span class="pc-chip" id="pcWinsB">0승</span><b id="pcScoreB">8</b><small>명 남음</small>
+                                <small id="pcTeamNameB">여팀</small><span class="pc-chip" id="pcWinsB" hidden></span><b id="pcScoreB">0</b><small id="pcScoreNoteB">점</small>
                                 <span class="pc-pm">
-                                    <button type="button" class="pc-btn sm" data-act="score" data-team="B" data-delta="-1" aria-label="남은 인원 1명 늘리기">+</button>
-                                    <button type="button" class="pc-btn sm" data-act="score" data-team="B" data-delta="1" aria-label="남은 인원 1명 줄이기">−</button>
+                                    <button type="button" class="pc-btn sm" data-act="score" data-team="B" data-delta="1" aria-label="점수 1점 올리기">+</button>
+                                    <button type="button" class="pc-btn sm" data-act="score" data-team="B" data-delta="-1" aria-label="점수 1점 내리기">−</button>
                                 </span>
                             </div>
                         </div>
@@ -98,10 +98,13 @@
 
                     <!-- 종료 -->
                     <section class="pc-card" id="pcEnd" hidden>
-                        <h3>게임 종료</h3>
+                        <h3 id="pcEndTitle">판 종료</h3>
                         <div class="pc-status" id="pcEndStatus"></div>
-                        <div class="pc-row">
-                            <button type="button" class="pc-btn" data-act="wait">잘못 눌렀음 — 대기로 복귀</button>
+                        <div class="pc-row" data-guard>
+                            <button type="button" class="pc-btn primary big" data-act="next-set" id="pcNextSet">다음 판 시작 →</button>
+                            <button type="button" class="pc-btn primary big" data-act="gifts" id="pcGifts">선물 순서 보이기</button>
+                            <button type="button" class="pc-btn" data-act="gifts-hide" id="pcGiftsHide">결과 화면으로</button>
+                            <button type="button" class="pc-btn" data-act="wait" id="pcEndUndo">잘못 눌렀음 — 대기로 복귀</button>
                         </div>
                     </section>
 
@@ -129,8 +132,13 @@
                             <button type="button" class="pc-btn ghost-a" data-act="wrong" data-team="A" id="pcWrongA">남팀 오답</button>
                             <button type="button" class="pc-btn ghost-b" data-act="wrong" data-team="B" id="pcWrongB">여팀 오답</button>
                         </div>
+                        <div class="pc-who" id="pcWho" data-guard hidden>
+                            <div class="pc-muted" id="pcWhoTitle"></div>
+                            <div class="pc-members" id="pcWhoNames"></div>
+                        </div>
                         <div class="pc-row" id="pcReveal" data-guard hidden>
                             <button type="button" class="pc-btn primary big" data-act="next" id="pcNextBtn">다음 라운드 →</button>
+                            <button type="button" class="pc-btn big" data-act="end" id="pcDockEnd">이 판 끝내기</button>
                         </div>
                         <div class="pc-row pc-sub-actions" data-guard>
                             <button type="button" class="pc-btn sm" data-act="undo" id="pcUndo" hidden>↶ 되돌리기</button>
@@ -144,9 +152,34 @@
                         <h3>보드 (TV)</h3>
                         <div class="pc-status" id="pcBoardStatus"></div>
                         <div class="pc-row">
-                            <button type="button" class="pc-btn" data-act="scores" id="pcScoresBtn">남은 인원 보이기</button>
+                            <button type="button" class="pc-btn" data-act="scores" id="pcScoresBtn">점수판 보이기</button>
                             <button type="button" class="pc-btn" data-act="wait" id="pcWaitBtn">대기 화면</button>
                             <a class="pc-btn sm" href="/admin/party/board" target="_blank" rel="noopener">보드(TV) 열기</a>
+                        </div>
+                    </section>
+
+                    <section class="pc-card">
+                        <h3>판</h3>
+                        <div class="pc-status" id="pcMatchStatus"></div>
+                        <div class="pc-row">
+                            <button type="button" class="pc-btn sm" data-act="best-of" data-best-of="1" id="pcBestOf1">1판</button>
+                            <button type="button" class="pc-btn sm" data-act="best-of" data-best-of="3" id="pcBestOf3">3판 2선</button>
+                            <button type="button" class="pc-btn danger sm" data-act="end" id="pcEndSet">이 판 끝내기</button>
+                        </div>
+                    </section>
+
+                    <section class="pc-card" id="pcRosterCard" data-guard hidden>
+                        <h3>탈출 — 이름을 누르면 탈출, 다시 누르면 취소</h3>
+                        <div class="pc-warn" id="pcRosterWarn" hidden></div>
+                        <div class="pc-roster">
+                            <div>
+                                <div class="pc-muted" id="pcRosterTitleA"></div>
+                                <div class="pc-members" id="pcRosterA"></div>
+                            </div>
+                            <div>
+                                <div class="pc-muted" id="pcRosterTitleB"></div>
+                                <div class="pc-members" id="pcRosterB"></div>
+                            </div>
                         </div>
                     </section>
 
@@ -155,9 +188,9 @@
                         <div class="pc-status" id="pcPracticeStatus"></div>
                         <div class="pc-row">
                             <button type="button" class="pc-btn" id="pcPracticeStart" data-act="new" data-keep-used="true" data-practice="true"
-                                    data-confirm="연습경기를 시작할까요? 승수·남은 인원·라운드가 처음으로 돌아가고, 보드에 '연습경기'가 표시됩니다.">연습경기 시작</button>
+                                    data-confirm="연습경기를 시작할까요? 점수·라운드·탈출·승수가 처음으로 돌아가고(이름은 남음), 보드에 '연습경기'가 표시됩니다.">연습경기 시작</button>
                             <button type="button" class="pc-btn primary" id="pcPracticeEnd" data-act="new" data-keep-used="true"
-                                    data-confirm="본게임을 시작할까요? 승수와 남은 인원이 처음으로 돌아가고, 연습 때 낸 문제는 다시 안 나옵니다." hidden>본게임 시작 →</button>
+                                    data-confirm="본게임을 시작할까요? 연습 점수와 탈출이 처음으로 돌아가고, 연습 때 낸 문제는 다시 안 나옵니다." hidden>본게임 시작 →</button>
                         </div>
                     </section>
 
@@ -171,22 +204,13 @@
                         <div class="pc-names">
                             <input type="text" id="pcNameA" maxlength="10" aria-label="A팀 이름">
                             <input type="text" id="pcNameB" maxlength="10" aria-label="B팀 이름">
-                            <label class="pc-size">인원 <input type="number" id="pcSizeA" min="1" max="30" aria-label="A팀 인원"> 명</label>
-                            <label class="pc-size">인원 <input type="number" id="pcSizeB" min="1" max="30" aria-label="B팀 인원"> 명</label>
-                            <button type="button" class="pc-btn sm" id="pcNamesSave">팀 이름·인원 저장</button>
+                            <button type="button" class="pc-btn sm" id="pcNamesSave">팀 이름 저장</button>
                         </div>
-                        <div class="pc-wins">
-                            <span class="pc-muted">승수 고치기</span>
-                            <span><small id="pcWinsNameA">남팀</small>
-                                <button type="button" class="pc-btn sm" data-act="wins" data-team="A" data-delta="1" aria-label="A팀 1승 올리기">+</button>
-                                <button type="button" class="pc-btn sm" data-act="wins" data-team="A" data-delta="-1" aria-label="A팀 1승 내리기">−</button></span>
-                            <span><small id="pcWinsNameB">여팀</small>
-                                <button type="button" class="pc-btn sm" data-act="wins" data-team="B" data-delta="1" aria-label="B팀 1승 올리기">+</button>
-                                <button type="button" class="pc-btn sm" data-act="wins" data-team="B" data-delta="-1" aria-label="B팀 1승 내리기">−</button></span>
-                        </div>
-                        <div class="pc-row">
-                            <button type="button" class="pc-btn sm" data-act="reset-people" id="pcResetPeople"
-                                    data-confirm="두 팀의 남은 인원을 처음으로 되돌릴까요? 승수와 지금까지 낸 문제는 그대로입니다.">인원 초기화</button>
+                        <div class="pc-names">
+                            <textarea id="pcMembersA" rows="8" aria-label="A팀 참가자"></textarea>
+                            <textarea id="pcMembersB" rows="8" aria-label="B팀 참가자"></textarea>
+                            <button type="button" class="pc-btn sm" id="pcMembersSave">참가자 저장</button>
+                            <span class="pc-muted pc-names-hint">한 줄에 한 명(쉼표도 됨) · 이름 8자, 팀당 10명까지 · 적은 순서대로 보드에 나옴</span>
                         </div>
                         <label class="pc-toggle">
                             <span>재생 담당</span>
@@ -197,16 +221,12 @@
                         </label>
                         <div class="pc-muted">휴대폰 콘솔일 때: 노트북에서 <a href="/admin/party/player" target="_blank" rel="noopener">플레이어 창 열기</a> → 여기 재생 담당을 "플레이어 창"으로</div>
                         <details class="pc-danger-zone">
-                        <summary>게임 끝내기 · 새 게임 · 초기화</summary>
+                        <summary>새 게임 · 초기화</summary>
                         <div class="pc-row">
                             <button type="button" class="pc-btn sm" data-act="new" data-keep-used="true"
-                                    data-confirm="새 게임을 시작할까요? 승수·남은 인원·라운드가 처음으로 돌아가고, 지금까지 낸 문제는 다시 안 나옵니다.">새 게임 · 이력 유지</button>
+                                    data-confirm="새 게임을 시작할까요? 점수·라운드·탈출·승수가 처음으로 돌아가고(이름은 남음), 지금까지 낸 문제는 다시 안 나옵니다.">새 게임 · 이력 유지</button>
                             <button type="button" class="pc-btn danger sm" data-act="new" data-keep-used="false"
-                                    data-confirm="전부 초기화할까요? 승수·남은 인원과 지금까지 낸 문제 기록, 스피드퀴즈 결과·설정(첫 유형 선택권)이 모두 지워집니다.">전부 초기화</button>
-                        </div>
-                        <div class="pc-row">
-                            <button type="button" class="pc-btn danger sm" data-act="end" id="pcEndBtn"
-                                    data-confirm="게임을 종료할까요? 승수가 많은 팀(같으면 더 많이 탈출한 팀)이 승리로 보드에 뜹니다.">게임 종료</button>
+                                    data-confirm="전부 초기화할까요? 점수·탈출·승수와 지금까지 낸 문제 기록, 스피드퀴즈 결과·설정(첫 유형 선택권)이 모두 지워집니다. 팀 이름과 참가자는 남습니다.">전부 초기화</button>
                         </div>
                         </details>
                         <div class="pc-row">

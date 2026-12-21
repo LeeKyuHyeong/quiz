@@ -127,6 +127,123 @@
     border-radius: 0.5rem;
 }
 
+/* 양옆 명단 — 앉은 자리와 같게 왼쪽 A, 오른쪽 B. 명단이 없으면(.has-roster 아님) 가운데만 */
+.pb-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 2vw;
+    min-height: 0;
+}
+
+.has-roster .pb-stage {
+    grid-template-columns: 15vw minmax(0, 1fr) 15vw;
+}
+
+.pb-side {
+    display: none;
+}
+
+.has-roster .pb-side {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 1vh;
+    min-height: 0;
+}
+
+.pb-members {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-auto-rows: minmax(0, 9vh);
+    align-content: start;
+    gap: 0.8vh;
+    min-height: 0;
+}
+
+.pb-members li {
+    display: flex;
+    align-items: center;
+    gap: 0.6vw;
+    min-height: 0;
+    padding: 0 0.8vw;
+    border-radius: 0.75rem;
+    background: var(--bg-surface);
+    border-left: 0.4vw solid var(--info);
+    font-size: 1.9vw;
+    font-weight: 700;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.pb-side.b .pb-members li {
+    border-left-color: var(--pink);
+}
+
+.pb-members b {
+    display: none;
+    flex: none;
+    place-items: center;
+    width: 2.4vw;
+    height: 2.4vw;
+    border-radius: 50%;
+    background: var(--info);
+    color: var(--text-on-gradient);
+    font-size: 1.5vw;
+}
+
+.pb-side.b .pb-members b {
+    background: var(--pink);
+}
+
+.pb-members .out b {
+    display: grid;
+}
+
+.pb-members .out {
+    background: transparent;
+    border-left-color: transparent;
+}
+
+.pb-side.b .pb-members .out {
+    border-left-color: transparent;
+}
+
+.pb-members .out span {
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+.pb-members .long {
+    font-size: 1.5vw;
+}
+
+/* 점수판·종료 화면은 순서를 읽는 화면이라 나간 사람도 또렷하게 */
+.party-board[data-phase="SCORES"] .out span,
+.party-board[data-phase="END"] .out span {
+    color: var(--text-primary);
+    text-decoration: none;
+}
+
+.pb-members .new {
+    animation: pb-escape 0.5s ease-out 3;
+}
+
+@keyframes pb-escape {
+    50% {
+        background: var(--warning-color);
+        transform: scale(1.05);
+    }
+}
+
+.pb-left {
+    font-size: 1.6vw;
+    font-weight: 700;
+    color: var(--text-secondary);
+    text-align: center;
+}
+
 /* 본문 */
 .pb-body {
     display: grid;
@@ -521,6 +638,76 @@
     color: var(--text-on-gradient);
 }
 
+.pb-escape {
+    font-size: 3.4vw;
+    font-weight: 800;
+    color: var(--warning-color);
+}
+
+/* 선물 순서 */
+.pb-body > .pb-gift {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    gap: 3vw;
+    height: 100%;
+}
+
+.pb-gift-team {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 1.5vh;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+.pb-gift-title {
+    padding: 1vh 2vw;
+    border-radius: 0.75rem;
+    background: var(--info);
+    color: var(--text-on-gradient);
+    font-size: 2.6vw;
+    font-weight: 800;
+}
+
+.pb-gift-team.b .pb-gift-title {
+    background: var(--pink);
+}
+
+.pb-gift-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-auto-rows: minmax(0, 8vh);
+    align-content: start;
+    gap: 0.6vh;
+    min-height: 0;
+}
+
+.pb-gift-list li {
+    display: grid;
+    grid-template-columns: 4vw 1fr auto;
+    align-items: center;
+    min-height: 0;
+    padding: 0 1.5vw;
+    border-radius: 0.75rem;
+    background: var(--bg-surface);
+    text-align: left;
+    font-size: 2.4vw;
+    font-weight: 700;
+}
+
+.pb-gift-list b {
+    color: var(--warning-color);
+}
+
+.pb-gift-list small {
+    font-size: 1.4vw;
+    font-weight: 400;
+    color: var(--text-muted);
+}
+
 /* 점수판 · 종료 */
 .pb-final {
     font-size: 4vw;
@@ -576,6 +763,37 @@
     color: var(--text-muted);
 }
 
+/* 양옆 명단이 있으면 가운데가 60vw 쯤으로 좁아진다 — 큰 글자를 그만큼 줄인다 */
+.has-roster .pb-choose,
+.has-roster .pb-body > .pb-reveal {
+    --pb-u: min(0.8vw, 1.422vh);
+}
+
+.has-roster .pb-types {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.has-roster .pb-type.wide {
+    grid-column: 1 / -1;
+}
+
+.has-roster .pb-text {
+    font-size: 6.5vw;
+}
+
+.has-roster .pb-listen .pb-big {
+    font-size: 4.5vw;
+}
+
+.has-roster .pb-vs-row {
+    width: 100%;
+    gap: 2vw;
+}
+
+.has-roster .pb-bt b {
+    font-size: 9vw;
+}
+
 /* ========================================
    파티 보드 - 다크 모드
    .game-page 가 이미 다크 변수라 라이트 설정과 같게 보인다(TV 는 늘 다크). 명시만 맞춘다.
@@ -618,7 +836,8 @@
         --pb-u: 1.6vw;
     }
 
-    .pb-types {
+    .pb-types,
+    .has-roster .pb-types {
         grid-template-columns: repeat(2, 1fr);
     }
 }
@@ -652,6 +871,42 @@
 
     .pb-turn {
         font-size: 4.5vw;
+    }
+
+    .has-roster .pb-stage {
+        grid-template-columns: 24vw minmax(0, 1fr) 24vw;
+    }
+
+    .pb-members li {
+        font-size: 3.4vw;
+    }
+
+    .pb-members .long {
+        font-size: 2.6vw;
+    }
+
+    .pb-members b {
+        width: 4vw;
+        height: 4vw;
+        font-size: 2.6vw;
+    }
+
+    .pb-left {
+        font-size: 3vw;
+    }
+
+    .pb-gift-title,
+    .pb-gift-list li {
+        font-size: 4vw;
+    }
+
+    .pb-gift-list li {
+        grid-template-columns: 6vw 1fr;
+    }
+
+    .pb-gift-list small {
+        grid-column: 2;
+        font-size: 2.8vw;
     }
 
     .pb-ftr {

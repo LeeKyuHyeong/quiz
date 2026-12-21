@@ -41,8 +41,7 @@
     let openCategory = null;  // 상세 화면을 연 대분류
     let picking = false;
     let picked = null;        // 뽑았고 아직 안 띄운 유형
-    let wonText = null;       // 전원 탈출했고 아직 다음 판으로 안 넘어갔다
-    let wonNote = '';
+    let seenEscapes = null;   // 앞서 그린 탈출자 — 새로 나간 사람만 강조한다(새로고침 직후에는 강조 없음)
     let loggedOut = false;
     let brokenImage = null;   // 불러오지 못한 사진 주소
 
@@ -96,37 +95,97 @@
 
         ['A', 'B'].forEach((team) => {
             $('pbTeamName' + team).textContent = names[team];
-            $('pbScore' + team).textContent = state.left[team];
+            // 명단이 있으면 남은 인원, 없으면 점수
+            const [count, unit] = state.left[team] === null ? [state.scores[team], '점'] : [state.left[team], '명 남음'];
+            const wins = state.match.wins[team];
+            $('pbScore' + team).textContent = count;
+            $('pbUnit' + team).textContent = unit;
+            $('pbWins' + team).hidden = !isSeries(state);
+            $('pbWins' + team).textContent = wins + '승';
             $('pbBigName' + team).textContent = names[team];
-            $('pbWins' + team).textContent = state.wins[team] + '승';
-            // 종료 화면은 승수가 주인공, 남은 인원은 작게
-            $('pbBigScore' + team).textContent = phase === 'END' ? state.wins[team] : state.left[team];
-            $('pbBigNote' + team).textContent = phase === 'END' ? '승 · ' + state.left[team] + '명 남음'
-                : '명 남음 · ' + state.wins[team] + '승';
+            // 3판 2선의 종료 화면은 승수가 주인공, 남은 인원은 작게
+            const winsFirst = phase === 'END' && isSeries(state);
+            $('pbBigScore' + team).textContent = winsFirst ? wins : count;
+            $('pbBigNote' + team).textContent = winsFirst ? '승 · ' + count + unit
+                : unit + (isSeries(state) ? ' · ' + wins + '승' : '');
             $('pbTeam' + team).classList.toggle('dim',
                 phase === 'SHOW' && !state.freeChallenge && (state.bothWrong || state.wrongTeam === team));
         });
 
         $('pbCat').replaceChildren(headerOf(state),
-            ...(onBoard ? [el('small', 'pb-round', setNumber(state) + '판 · 라운드 ' + state.round)] : []));
+            ...(onBoard ? [el('small', 'pb-round', roundOf(state))] : []));
         $('pbPractice').hidden = !state.practice;
         $('pbWait').hidden = phase !== 'WAIT';
         picked = state.pick;
-        wonText = state.setWinner ? wonTextOf(state) : null;
-        wonNote = state.setWinner ? wonNoteOf(state) : '';
         if (phase !== 'WAIT' || picked) openCategory = null;
         renderWait();
         if (phase === 'WAIT' && !picked) loadTypes(state.version);
         $('pbQuestion').hidden = phase !== 'SHOW';
         $('pbReveal').hidden = phase !== 'REVEAL';
         $('pbScoreboard').hidden = phase !== 'SCORES' && phase !== 'END';
+        $('pbGift').hidden = phase !== 'GIFT';
+        renderRosters(state);
 
         if (phase === 'SHOW' && state.item) renderQuestion(state);
         if (phase === 'REVEAL' && state.reveal) renderReveal(state);
         if (phase === 'SCORES' || phase === 'END') renderScoreboard(state);
+        if (phase === 'GIFT') renderGifts(state);
         if (!onBoard) $('pbImg').removeAttribute('src');
 
         $('pbFooter').textContent = footerOf(state);
+    }
+
+    /** 양옆 명단. 평소엔 입력한 순서, 점수판·종료 화면에서는 탈출한 순서로 정렬한다. 명단이 없으면 옆 칸도 없다. */
+    function renderRosters(state) {
+        const teams = ['A', 'B'];
+        const hasRoster = teams.some((team) => state.rosters[team].length > 0);
+        root.classList.toggle('has-roster', hasRoster && state.phase !== 'GIFT');
+        const sorted = state.phase === 'SCORES' || state.phase === 'END';
+        const escapes = new Set();
+        teams.forEach((team) => {
+            const members = state.rosters[team].slice();
+            if (sorted) members.sort((x, y) => (x.order || Infinity) - (y.order || Infinity) || 0);
+            $('pbMembers' + team).replaceChildren(...members.map((member) => {
+                const li = document.createElement('li');
+                const number = document.createElement('b');
+                const name = document.createElement('span');
+                number.textContent = member.order === null ? '' : member.order;
+                name.textContent = member.name;
+                li.classList.toggle('long', member.name.length > 5);
+                li.append(number, name);
+                if (member.order !== null) {
+                    const key = team + ':' + member.name;
+                    escapes.add(key);
+                    li.classList.add('out');
+                    if (seenEscapes && !seenEscapes.has(key)) li.classList.add('new');
+                }
+                return li;
+            }));
+            const left = members.filter((member) => member.order === null).length;
+            $('pbLeft' + team).textContent = members.length === 0 ? ''
+                : left === 0 ? '전원 탈출!' : '남은 ' + left + '명';
+        });
+        seenEscapes = escapes;
+    }
+
+    function renderGifts(state) {
+        const winner = state.match.seriesWinner;
+        ['A', 'B'].forEach((team) => {
+            $('pbGiftTitle' + team).textContent = state.teamNames[team]
+                + (winner ? (winner === team ? ' · 이긴 팀' : ' · 진 팀') : '');
+            $('pbGift' + team).replaceChildren(...state.gifts[team].map((gift, index) => {
+                const li = document.createElement('li');
+                const number = document.createElement('b');
+                const name = document.createElement('span');
+                const why = document.createElement('small');
+                number.textContent = index + 1;
+                name.textContent = gift.name;
+                why.textContent = (gift.numbers.length > 1 ? gift.numbers.join(' + ') + ' = ' + gift.total : '')
+                    + (gift.drawn ? (gift.numbers.length > 1 ? ' · ' : '') + '추첨' : '');
+                li.append(number, name, why);
+                return li;
+            }));
+        });
     }
 
     /** 유형별 남은 문제 수. DB 를 읽으므로 폴링하지 않고 상태가 바뀐 대기 화면에서만 받는다. */
@@ -150,17 +209,14 @@
 
     /** 대기 화면: (고를 팀 정하기) → 대분류 고르기 → 상세 고르기 → 고른 유형(콘솔이 띄울 때까지). */
     function renderWait() {
-        const needsTeam = !wonText && !picked && !chooser;
-        const choosing = !wonText && !picked && !needsTeam && !!types;
+        const needsTeam = !picked && !chooser;
+        const choosing = !picked && !needsTeam && !!types;
         $('pbPickTeams').hidden = !needsTeam;
         $('pbTypes').hidden = !choosing || !!openCategory;
         $('pbSubs').hidden = !choosing || !openCategory;
         const title = $('pbWaitTitle');
         const sub = $('pbWaitSub');
-        if (wonText) {
-            title.textContent = wonText;
-            sub.textContent = wonNote;
-        } else if (picked) {
+        if (picked) {
             setTitle(CATEGORY_LABEL[picked.category]
                 + (picked.subCategory && picked.subCategory !== ALL ? ' · ' + picked.subCategory : ''));
             sub.textContent = '선택 완료 · 곧 문제가 나옵니다';
@@ -354,62 +410,68 @@
         // 왜 그 답인지 볼 수 있게 문제를 작게 남긴다
         const item = state.item;
         const isImage = !!item && item.presentation === 'IMAGE';
-        $('pbRecapImg').hidden = !isImage || !!state.setWinner; // 이긴 순간은 승리가 주인공
+        const won = clearedNow(state);
+        $('pbRecapImg').hidden = !isImage || won; // 이긴 순간은 승리가 주인공
         if (isImage && $('pbRecapImg').getAttribute('src') !== item.imageUrl) $('pbRecapImg').src = item.imageUrl;
         const isText = !!item && item.presentation === 'TEXT';
         $('pbRecapText').hidden = !isText;
         $('pbRecapText').textContent = isText ? item.questionText || '' : '';
         const who = $('pbWho');
         who.className = 'pb-who';
-        $('pbWonNote').hidden = !state.setWinner;
-        if (state.setWinner) {
+        $('pbWonNote').hidden = !won;
+        if (won) {
+            const other = state.setWinner === 'A' ? 'B' : 'A';
             who.classList.add(state.setWinner.toLowerCase(), 'won');
-            who.textContent = wonTextOf(state);
-            $('pbWonNote').textContent = wonNoteOf(state);
+            who.textContent = names[state.setWinner] + ' 전원 탈출 · ' + (isSeries(state) ? setLabel(state) + ' ' : '') + '승리!';
+            $('pbWonNote').textContent = state.left[other] ? names[other] + ' ' + state.left[other] + '명 남음' : '';
         } else if (reveal.scoringTeam) {
             who.classList.add(reveal.scoringTeam.toLowerCase());
-            who.textContent = state.teamNames[reveal.scoringTeam]
-                + ' 1명 탈출 · 남은 ' + state.left[reveal.scoringTeam] + '명';
+            who.textContent = names[reveal.scoringTeam] + ' 정답!';
         } else {
             who.textContent = '못 맞힘';
         }
+        $('pbEscape').hidden = !reveal.escapee;
+        $('pbEscape').textContent = reveal.escapee
+            ? '🎉 ' + reveal.escapee + ' 탈출! (' + reveal.escapeOrder + '번째)' : '';
     }
 
-    /** 이긴 판은 다음으로 넘어갈 때 wins 에 더해진다 — 화면에는 더한 값으로. */
-    function wonTextOf(state) {
-        return setNumber(state) + '판 ' + state.teamNames[state.setWinner] + ' 승리!';
-    }
-
-    function wonNoteOf(state) {
-        const other = state.setWinner === 'A' ? 'B' : 'A';
-        return '전원 탈출 · ' + Math.min(state.winsNeeded, state.wins[state.setWinner] + 1) + '승  |  '
-            + state.teamNames[other] + ' ' + state.left[other] + '명 남음';
+    /** 이번에 이긴 팀의 마지막 사람이 나갔는가. 그 뒤 라운드(진 팀이 이어서 하는 중)에는 아니다. */
+    function clearedNow(state) {
+        const reveal = state.reveal;
+        return !!state.setWinner && reveal.scoringTeam === state.setWinner
+            && reveal.escapeOrder === state.rosters[state.setWinner].length;
     }
 
     function renderScoreboard(state) {
-        const winner = state.phase === 'END' ? winnerOf(state) : null;
+        const match = state.match;
+        const ended = state.phase === 'END';
+        // 다 끝났으면 시리즈를 이긴 팀, 아니면 이 판을 이긴 팀(먼저 전원 탈출 — 서버가 정한다)
+        const winner = !ended ? null : match.over ? match.seriesWinner : match.winner;
         $('pbBigA').classList.toggle('win', winner === 'A');
         $('pbBigB').classList.toggle('win', winner === 'B');
-        $('pbFinalTitle').textContent = state.setWinner ? wonTextOf(state) : state.phase !== 'END'
-            ? setNumber(state) + '판 진행 중 · 먼저 ' + state.winsNeeded + '승 하면 승리'
-            : !winner ? resultTitle(state) + ' · 무승부'
-                : resultTitle(state) + ' · ' + state.teamNames[winner] + ' 최종 승리!'
-                    + (state.wins.A === state.wins.B ? ' (더 많이 탈출)' : '');
+        $('pbFinalTitle').textContent = ended
+            ? resultTitle(state) + ' · ' + (!winner ? '무승부'
+                : names[winner] + (match.over && isSeries(state) ? ' 최종 승리!' : ' 승리!'))
+            : state.setWinner ? names[state.setWinner] + ' 전원 탈출 · 승리 확정'
+                : isSeries(state) ? setLabel(state) + ' 진행 중 · 먼저 2승 하면 최종 승리' : '';
     }
 
-    /** 승수가 많은 팀, 같으면 더 많이 탈출한 팀(두 팀 인원이 달라도 공평하게), 그것도 같으면 null. */
-    function winnerOf(state) {
-        const lead = (state.wins.A - state.wins.B) || (state.scores.A - state.scores.B);
-        return lead === 0 ? null : lead > 0 ? 'A' : 'B';
+    /** 승수를 세는 3판 2선인가. 연습경기는 승수가 없다. */
+    function isSeries(state) {
+        return state.match.bestOf > 1 && !state.practice;
     }
 
-    /** 지금 몇 판째인가. */
-    function setNumber(state) {
-        return state.wins.A + state.wins.B + 1;
+    function setLabel(state) {
+        return state.match.setNumber + '판';
+    }
+
+    function roundOf(state) {
+        return (isSeries(state) ? setLabel(state) + ' · ' : '') + '라운드 ' + state.round;
     }
 
     function resultTitle(state) {
-        return state.practice ? '연습경기 결과' : '최종 결과';
+        return state.practice ? '연습경기 결과'
+            : state.match.over ? '최종 결과' : setLabel(state) + ' 결과';
     }
 
     function headerOf(state) {
@@ -423,11 +485,14 @@
                     + (item.category === 'GAME' && item.subCategory ? ' · ' + item.subCategory : '');
             }
             case 'SCORES':
-                return '남은 인원';
+                return Object.values(state.left).every((left) => left === null) ? '점수판' : '남은 인원';
             case 'END':
                 return resultTitle(state);
+            case 'GIFT':
+                return '🎁 선물 고르는 순서';
             default:
-                return state.round > 0 ? setNumber(state) + '판 · 라운드 ' + state.round : '파티 퀴즈';
+                return state.round > 0 ? roundOf(state)
+                    : state.match.setNumber > 1 ? setLabel(state) + ' 시작' : '제 1회 연말파티';
         }
     }
 
@@ -437,21 +502,21 @@
                 return state.freeChallenge ? '자유 도전 — 먼저 맞히는 팀이 득점'
                     : state.bothWrong ? '곧 정답 공개'
                         : '먼저 손 든 사람만 · 오답이면 상대 팀 기회';
+            // 맞힌 팀이 이어서 고른다, 못 맞힌 라운드는 직전에 안 고른 팀 (plan §4-5)
             case 'REVEAL':
-                if (state.setWinner) {
-                    const team = state.setWinner;
-                    return state.wins[team] + 1 >= state.winsNeeded ? '곧 결과 발표!'
-                        : '인원을 다시 채우고 ' + (setNumber(state) + 1) + '판 시작 · 다음 유형 선택 → ' + state.teamNames[team];
-                }
-                // 이긴 팀이 이어서 고른다, 못 맞힌 라운드는 직전에 안 고른 팀 (plan §4-5)
-            case 'SCORES': {
-                const next = state.setWinner || state.chooser;
-                return next ? '다음 유형 선택 → ' + state.teamNames[next] : '';
-            }
+            case 'SCORES':
+                return [state.setWinner ? names[state.setWinner] + ' 승리 확정' : '',
+                    state.chooser ? '다음 유형 선택 → ' + names[state.chooser] : ''].filter(Boolean).join('  |  ');
             case 'END':
-                return state.practice ? '곧 본게임을 시작합니다' : '수고하셨습니다!';
+                return state.practice ? '곧 본게임을 시작합니다'
+                    : state.match.over ? '수고하셨습니다!' : '곧 다음 판을 시작합니다';
+            case 'GIFT':
+                return state.match.bestOf > 1 && Object.values(state.gifts).some((list) => list.some((gift) => gift.numbers.length > 1))
+                    ? '판마다 탈출 번호를 더해 작은 사람부터 · 같으면 마지막 판에서 먼저 나간 사람'
+                    : '먼저 탈출한 사람부터 · 못 나간 사람끼리는 추첨';
             default:
-                return state.practice ? '연습경기 결과는 본게임에 들어가지 않습니다' : '';
+                return state.practice ? '연습경기 결과는 본게임에 들어가지 않습니다'
+                    : state.setWinner ? names[state.setWinner] + ' 승리 확정' : '';
         }
     }
 

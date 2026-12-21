@@ -60,7 +60,7 @@ class PartyGameServiceTest {
     @BeforeEach
     void setUp() {
         service.newGame();
-        service.setTeams("남팀", "여팀", 8, 8); // 이름·인원은 새 게임에도 남는 설정이라 앞 테스트 값을 되돌린다
+        service.renameTeams("남팀", "여팀"); // 이름은 새 게임에도 남는 설정이라 앞 테스트 값을 되돌린다
         speedService.reset(); // 첫 유형을 고를 팀이 스피드퀴즈 결과에서 온다
     }
 
@@ -420,139 +420,6 @@ class PartyGameServiceTest {
     }
 
     @Test
-    @DisplayName("[3판 2선승] 전원 탈출하면 1승이 오르고 두 팀 인원이 다시 차며, 먼저 2승 한 팀이 나오면 종료다")
-    void bestOfThree() {
-        snacks(8);
-        service.setTeams("에겐", "테토", 2, 3);
-
-        solve(PartyTeam.A);
-        assertThat(service.boardView().left()).containsEntry("A", 1).containsEntry("B", 3);
-        service.next();
-        solve(PartyTeam.B);
-        service.next();
-        solve(PartyTeam.A);
-        // 정답 공개 중에는 아직 승수가 그대로 — 잘못 눌렀으면 여기서 남은 인원을 고친다
-        assertThat(service.boardView().left()).containsEntry("A", 0);
-        assertThat(service.boardView().wins()).containsEntry("A", 0);
-        service.next();
-
-        assertThat(service.consoleView().phase()).isEqualTo("WAIT");
-        assertThat(service.boardView().wins()).containsEntry("A", 1).containsEntry("B", 0);
-        assertThat(service.boardView().left()).containsEntry("A", 2).containsEntry("B", 3);
-        assertThat(service.boardView().round()).isEqualTo(3);
-        assertThat(service.remaining().get("QUIZ")).containsEntry(PartyGameService.ALL, 5);
-
-        solve(PartyTeam.A);
-        service.next();
-        solve(PartyTeam.A);
-        service.next();
-        assertThat(service.consoleView().phase()).isEqualTo("END");
-        assertThat(service.consoleView().card()).isNull();
-        assertThat(service.boardView().wins()).containsEntry("A", 2).containsEntry("B", 0);
-
-        service.newGame(true);
-        assertThat(service.boardView().wins()).containsEntry("A", 0);
-        assertThat(service.boardView().left()).containsEntry("A", 2).containsEntry("B", 3);
-    }
-
-    @Test
-    @DisplayName("[3판 2선승] 정답 공개에서 [다음] 대신 남은 인원 보이기·종료를 눌러도 그 판의 승리는 반영된다")
-    void setWinIsCountedHoweverRevealIsLeft() {
-        snacks(4);
-        service.setTeams("에겐", "테토", 1, 1);
-
-        solve(PartyTeam.A);
-        service.showScores();
-        assertThat(service.consoleView().phase()).isEqualTo("SCORES");
-        assertThat(service.boardView().wins()).containsEntry("A", 1);
-        assertThat(service.boardView().left()).containsEntry("A", 1);
-        service.backToWait();
-
-        solve(PartyTeam.B);
-        service.end();
-        assertThat(service.consoleView().phase()).isEqualTo("END");
-        assertThat(service.boardView().wins()).containsEntry("A", 1).containsEntry("B", 1);
-
-        service.backToWait();
-        solve(PartyTeam.B);
-        service.showScores();
-        assertThat(service.consoleView().phase()).isEqualTo("END");
-        assertThat(service.boardView().wins()).containsEntry("B", 2);
-    }
-
-    @Test
-    @DisplayName("[3판 2선승] 정답 공개 중에 남은 인원을 되돌리면 승리로 세지 않는다 · 승수는 0~2 로 고칠 수 있다")
-    void fixesWrongWin() {
-        snacks(1);
-        service.setTeams("에겐", "테토", 1, 8);
-        solve(PartyTeam.A);
-        service.adjustScore(PartyTeam.A, -1);
-        service.next();
-        assertThat(service.consoleView().phase()).isEqualTo("WAIT");
-        assertThat(service.boardView().wins()).containsEntry("A", 0);
-
-        service.adjustWins(PartyTeam.A, -1);
-        assertThat(service.boardView().wins()).containsEntry("A", 0);
-        for (int i = 0; i < 3; i++) {
-            service.adjustWins(PartyTeam.B, 1);
-        }
-        assertThat(service.boardView().wins()).containsEntry("B", 2);
-    }
-
-    @Test
-    @DisplayName("[R-057] 마지막 1명을 ± 로 고쳐 다른 팀이 0명이 되면 그 팀의 승리로 세고, 다음 유형도 그 팀이 고른다")
-    void correctedLastEscapeCountsAsWin() {
-        snacks(2);
-        service.setTeams("에겐", "테토", 8, 1);
-        solve(PartyTeam.A); // 테토가 맞혔는데 잘못 눌렀다
-        service.adjustScore(PartyTeam.A, -1);
-        service.adjustScore(PartyTeam.B, 1);
-
-        service.next();
-
-        assertThat(service.boardView().wins()).containsEntry("A", 0).containsEntry("B", 1);
-        assertThat(service.boardView().left()).containsEntry("A", 8).containsEntry("B", 1);
-        assertThat(service.boardView().chooser()).isEqualTo("B");
-    }
-
-    @Test
-    @DisplayName("[R-057] 판정 말고 ± 나 팀 인원 변경으로 0명이 되면 문제를 더 낼 수 없고, [다음] 으로 그 판을 끝낸다")
-    void zeroLeftOutsideRevealEndsSet() {
-        snacks(3);
-        service.setTeams("에겐", "테토", 2, 2);
-        service.adjustScore(PartyTeam.A, 2);
-
-        assertThatThrownBy(() -> service.pick(PartyCategory.QUIZ, "초성 · 과자")).isInstanceOf(PartyGameException.class);
-        service.next();
-
-        assertThat(service.consoleView().phase()).isEqualTo("WAIT");
-        assertThat(service.boardView().wins()).containsEntry("A", 1);
-        assertThat(service.boardView().left()).containsEntry("A", 2).containsEntry("B", 2);
-
-        // 뽑아 둔 문제는 띄우지 못하고 다시 나올 수 있게 돌아간다
-        service.pick(PartyCategory.QUIZ, "초성 · 과자");
-        service.adjustScore(PartyTeam.B, 1);
-        service.setTeams("에겐", "테토", 2, 1);
-        assertThatThrownBy(() -> service.show()).isInstanceOf(PartyGameException.class);
-        service.next();
-        assertThat(service.boardView().wins()).containsEntry("B", 1);
-        assertThat(service.remaining().get("QUIZ")).containsEntry(PartyGameService.ALL, 3);
-    }
-
-    @Test
-    @DisplayName("[R-057] 전원 탈출한 정답 공개 중에는 [인원 초기화] 가 거부돼 승리가 사라지지 않는다")
-    void resetPeopleCannotEraseWin() {
-        snacks(1);
-        service.setTeams("에겐", "테토", 1, 8);
-        solve(PartyTeam.A);
-
-        assertThatThrownBy(() -> service.resetPeople()).isInstanceOf(PartyGameException.class);
-        service.next();
-
-        assertThat(service.boardView().wins()).containsEntry("A", 1);
-    }
-
-    @Test
     @DisplayName("[R-059] 전부 초기화하면 스피드퀴즈 결과도 비워져 첫 선택권이 남지 않고, 이력 유지 새 게임은 그대로 둔다")
     void fullResetClearsSpeedResult() {
         for (int i = 1; i <= 4; i++) {
@@ -575,7 +442,7 @@ class PartyGameServiceTest {
     }
 
     @Test
-    @DisplayName("[되돌리기] 잘못 누른 정답을 되돌리면 문제가 떠 있던 때로 가고, 인원·고르는 팀·이력이 함께 돌아온다")
+    @DisplayName("[되돌리기] 잘못 누른 정답을 되돌리면 문제가 떠 있던 때로 가고, 점수·고르는 팀·이력이 함께 돌아온다")
     void undoWrongJudgement() {
         snacks(3);
         service.setChooser(PartyTeam.B);
@@ -588,7 +455,7 @@ class PartyGameServiceTest {
         service.undo();
 
         assertThat(service.consoleView().phase()).isEqualTo("SHOW");
-        assertThat(service.boardView().left()).containsEntry("A", 8);
+        assertThat(service.boardView().scores()).containsEntry("A", 0);
         assertThat(service.boardView().chooser()).isEqualTo("B");
         assertThat(service.boardView().reveal()).isNull();
         assertThat(service.consoleView().history()).isEmpty();
@@ -602,73 +469,8 @@ class PartyGameServiceTest {
         assertThatThrownBy(() -> service.undo()).isInstanceOf(PartyGameException.class);
 
         service.correct(PartyTeam.B);
-        assertThat(service.boardView().left()).containsEntry("A", 8).containsEntry("B", 7);
+        assertThat(service.boardView().scores()).containsEntry("A", 0).containsEntry("B", 1);
         assertThat(service.consoleView().history()).hasSize(1);
-    }
-
-    @Test
-    @DisplayName("[되돌리기] 판을 넘긴 뒤에도 거슬러 가고, 그 사이 뽑은 문제는 돌려놓는다. 다음 문제를 띄우면 더는 못 되돌린다")
-    void undoAfterSetIsOver() {
-        snacks(4);
-        service.setTeams("에겐", "테토", 1, 1);
-        solve(PartyTeam.A);
-        service.next();
-        assertThat(service.boardView().wins()).containsEntry("A", 1);
-        service.pick(PartyCategory.QUIZ, "초성 · 과자");
-
-        service.undo();
-        assertThat(service.consoleView().phase()).isEqualTo("REVEAL");
-        assertThat(service.boardView().wins()).containsEntry("A", 0);
-        assertThat(service.boardView().left()).containsEntry("A", 0);
-        assertThat(service.remaining().get("QUIZ")).containsEntry(PartyGameService.ALL, 3);
-        service.undo();
-        service.correct(PartyTeam.B);
-        service.next();
-        assertThat(service.boardView().wins()).containsEntry("A", 0).containsEntry("B", 1);
-
-        showQuiz("초성 · 과자");
-        assertThat(service.consoleView().undo()).isNull();
-    }
-
-    @Test
-    @DisplayName("[R-060] 승수를 고쳐 2승이 되면 종료 화면으로 가고, 두 팀이 함께 2승이 될 수 없다")
-    void adjustingWinsToTwoEndsGame() {
-        snacks(3);
-        service.adjustWins(PartyTeam.A, 1);
-        assertThat(service.consoleView().phase()).isEqualTo("WAIT");
-        service.adjustWins(PartyTeam.A, 1);
-        assertThat(service.consoleView().phase()).isEqualTo("END");
-        assertThatThrownBy(() -> service.adjustWins(PartyTeam.B, 1)).isInstanceOf(PartyGameException.class);
-
-        service.undo();
-        assertThat(service.consoleView().phase()).isEqualTo("WAIT");
-        assertThat(service.boardView().wins()).containsEntry("A", 1);
-
-        showQuiz("초성 · 과자"); // 문제가 떠 있으면 그 라운드를 마치고 끝난다
-        service.adjustWins(PartyTeam.A, 1);
-        assertThat(service.consoleView().phase()).isEqualTo("SHOW");
-        service.correct(PartyTeam.B);
-        service.next();
-        assertThat(service.consoleView().phase()).isEqualTo("END");
-        assertThat(service.boardView().wins()).containsEntry("A", 2).containsEntry("B", 0);
-    }
-
-    @Test
-    @DisplayName("[R-061] 최종 승리 뒤 대기로 돌아오면 마지막 1승도 거둔다 — 2승인 채로 문제를 더 내지 않는다")
-    void backFromFinalWinTakesBackLastWin() {
-        snacks(3);
-        service.setTeams("에겐", "테토", 1, 1);
-        service.adjustWins(PartyTeam.A, 1);
-        solve(PartyTeam.A);
-        service.next();
-        assertThat(service.consoleView().phase()).isEqualTo("END");
-
-        service.backToWait();
-        assertThat(service.boardView().wins()).containsEntry("A", 1);
-        assertThat(service.boardView().setWinner()).isEqualTo("A");
-        service.next();
-        assertThat(service.consoleView().phase()).isEqualTo("END");
-        assertThat(service.boardView().wins()).containsEntry("A", 2);
     }
 
     @Test
@@ -697,45 +499,6 @@ class PartyGameServiceTest {
         assertThat(service.boardView().player().seq()).isEqualTo(seq);
         assertThat(service.boardView().hints()).hasSize(1);
         assertThat(service.boardView().wrongTeam()).isNull();
-    }
-
-    @Test
-    @DisplayName("[인원 초기화] 남은 인원만 처음으로 — 승수·라운드·낸 문제·팀 인원은 그대로다")
-    void resetsOnlyPeople() {
-        snacks(3);
-        service.setTeams("에겐", "테토", 4, 5);
-        solve(PartyTeam.A);
-        service.next();
-        service.adjustWins(PartyTeam.B, 1);
-
-        service.resetPeople();
-
-        assertThat(service.boardView().left()).containsEntry("A", 4).containsEntry("B", 5);
-        assertThat(service.boardView().wins()).containsEntry("B", 1);
-        assertThat(service.boardView().round()).isEqualTo(1);
-        assertThat(service.remaining().get("QUIZ")).containsEntry(PartyGameService.ALL, 2);
-    }
-
-    @Test
-    @DisplayName("[탈출] 남은 인원은 0명과 팀 인원 사이이고, 인원은 1~30명만 된다")
-    void leftStaysInRange() {
-        service.setTeams("에겐", "테토", 2, 8);
-        for (int i = 0; i < 5; i++) {
-            service.adjustScore(PartyTeam.A, 1);
-        }
-        assertThat(service.boardView().left()).containsEntry("A", 0);
-        service.adjustScore(PartyTeam.A, -1);
-        assertThat(service.boardView().left()).containsEntry("A", 1);
-        service.adjustScore(PartyTeam.B, -1);
-        assertThat(service.boardView().left()).containsEntry("B", 8);
-
-        assertThatThrownBy(() -> service.setTeams("에겐", "테토", 0, 8)).isInstanceOf(PartyInputException.class);
-        assertThatThrownBy(() -> service.setTeams("에겐", "테토", 8, 31)).isInstanceOf(PartyInputException.class);
-        assertThat(service.boardView().teamSizes()).containsEntry("A", 2).containsEntry("B", 8);
-
-        // 이름만 바꾸면 인원은 그대로
-        service.renameTeams("불꽃팀", "물결팀");
-        assertThat(service.boardView().teamSizes()).containsEntry("A", 2);
     }
 
     @Test
@@ -1496,38 +1259,7 @@ class PartyGameServiceTest {
     }
 
     @Test
-    @DisplayName("[R-060] 문제가 떠 있는 동안 승수를 2로 고치고 거두면 종료 화면으로 간다 — 2승인 채 계속하지 않는다")
-    void cancelAfterFinalWinEndsGame() {
-        snacks(1);
-        service.adjustWins(PartyTeam.A, 1);
-        service.pick(PartyCategory.QUIZ, "초성 · 과자");
-        service.show();
-        service.adjustWins(PartyTeam.A, 1);
-        assertThat(service.consoleView().phase()).isEqualTo("SHOW");
-
-        service.cancelShow();
-
-        assertThat(service.consoleView().phase()).isEqualTo("END");
-    }
-
-    @Test
-    @DisplayName("[R-061] 종료에서 대기로 돌아온 것을 되돌리면 종료 화면과 승수가 함께 돌아온다")
-    void undoBackToWaitReturnsToEnd() {
-        snacks(1);
-        service.adjustWins(PartyTeam.A, 1);
-        service.adjustWins(PartyTeam.A, 1);
-        service.resetPeople();
-        service.backToWait();
-        assertThat(service.boardView().wins()).containsEntry("A", 1);
-
-        service.undo();
-
-        assertThat(service.consoleView().phase()).isEqualTo("END");
-        assertThat(service.boardView().wins()).containsEntry("A", 2);
-    }
-
-    @Test
-    @DisplayName("[되돌리기] 바뀐 것이 없는 조작(같은 오답 두 번, 가득 찬 인원 +)은 되돌리기 칸을 쓰지 않는다")
+    @DisplayName("[되돌리기] 바뀐 것이 없는 조작(같은 오답 두 번, 0점에서 −)은 되돌리기 칸을 쓰지 않는다")
     void noopIsNotRemembered() {
         snacks(1);
         service.pick(PartyCategory.QUIZ, "초성 · 과자");
@@ -1535,8 +1267,6 @@ class PartyGameServiceTest {
         service.wrong(PartyTeam.A);
         service.wrong(PartyTeam.A);
         service.adjustScore(PartyTeam.B, -1);
-        service.adjustWins(PartyTeam.B, -1);
-        service.resetPeople();
 
         service.undo();
 
@@ -1545,7 +1275,7 @@ class PartyGameServiceTest {
     }
 
     @Test
-    @DisplayName("[되돌리기] 인원·고르는 팀만 고친 것은 그 값만 되돌린다 — 그 뒤에 뽑은 문제는 그대로")
+    @DisplayName("[되돌리기] 점수·고르는 팀만 고친 것은 그 값만 되돌린다 — 그 뒤에 뽑은 문제는 그대로")
     void undoOfValueKeepsPickedQuestion() {
         snacks(2);
         service.adjustScore(PartyTeam.A, 1);
@@ -1556,7 +1286,7 @@ class PartyGameServiceTest {
 
         assertThat(service.consoleView().phase()).isEqualTo("READY");
         assertThat(service.consoleView().card().answer()).isEqualTo(picked);
-        assertThat(service.boardView().left()).containsEntry("A", 8);
+        assertThat(service.boardView().scores()).containsEntry("A", 0);
     }
 
     @Test

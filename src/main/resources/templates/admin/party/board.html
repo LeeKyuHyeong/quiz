@@ -10,10 +10,16 @@
             <div class="pb-cat" id="pbCat">준비 중</div>
         </div>
         <div class="pb-scores">
-            <div class="pb-team a" id="pbTeamA"><span id="pbTeamNameA">남팀</span> <i class="pb-wins" id="pbWinsA">0승</i> <b id="pbScoreA">8</b><small>명 남음</small></div>
-            <div class="pb-team b" id="pbTeamB"><span id="pbTeamNameB">여팀</span> <i class="pb-wins" id="pbWinsB">0승</i> <b id="pbScoreB">8</b><small>명 남음</small></div>
+            <div class="pb-team a" id="pbTeamA"><span id="pbTeamNameA">남팀</span> <i class="pb-wins" id="pbWinsA" hidden></i> <b id="pbScoreA">0</b><small id="pbUnitA">점</small></div>
+            <div class="pb-team b" id="pbTeamB"><span id="pbTeamNameB">여팀</span> <i class="pb-wins" id="pbWinsB" hidden></i> <b id="pbScoreB">0</b><small id="pbUnitB">점</small></div>
         </div>
     </header>
+
+    <div class="pb-stage">
+    <aside class="pb-side a" id="pbSideA">
+        <ol class="pb-members" id="pbMembersA"></ol>
+        <div class="pb-left" id="pbLeftA"></div>
+    </aside>
 
     <main class="pb-body">
         <!-- 대기 -->
@@ -53,19 +59,38 @@
             <div class="pb-ans" id="pbAnswer"></div>
             <div class="pb-det" id="pbDetail"></div>
             <div class="pb-who" id="pbWho"></div>
+            <div class="pb-escape" id="pbEscape" hidden></div>
             <div class="pb-det" id="pbWonNote" hidden></div>
         </section>
 
-        <!-- 남은 인원 · 종료 -->
+        <!-- 점수판(남은 인원) · 종료 -->
         <section class="pb-scoreboard" id="pbScoreboard" hidden>
             <div class="pb-final" id="pbFinalTitle"></div>
             <div class="pb-vs-row">
-                <div class="pb-bt a" id="pbBigA"><span id="pbBigNameA">남팀</span><b id="pbBigScoreA">8</b><small id="pbBigNoteA">명 남음</small></div>
+                <div class="pb-bt a" id="pbBigA"><span id="pbBigNameA">남팀</span><b id="pbBigScoreA">0</b><small id="pbBigNoteA">점</small></div>
                 <div class="pb-vs">VS</div>
-                <div class="pb-bt b" id="pbBigB"><span id="pbBigNameB">여팀</span><b id="pbBigScoreB">8</b><small id="pbBigNoteB">명 남음</small></div>
+                <div class="pb-bt b" id="pbBigB"><span id="pbBigNameB">여팀</span><b id="pbBigScoreB">0</b><small id="pbBigNoteB">점</small></div>
+            </div>
+        </section>
+
+        <!-- 선물 순서 -->
+        <section class="pb-gift" id="pbGift" hidden>
+            <div class="pb-gift-team a">
+                <div class="pb-gift-title" id="pbGiftTitleA"></div>
+                <ol class="pb-gift-list" id="pbGiftA"></ol>
+            </div>
+            <div class="pb-gift-team b">
+                <div class="pb-gift-title" id="pbGiftTitleB"></div>
+                <ol class="pb-gift-list" id="pbGiftB"></ol>
             </div>
         </section>
     </main>
+
+    <aside class="pb-side b" id="pbSideB">
+        <ol class="pb-members" id="pbMembersB"></ol>
+        <div class="pb-left" id="pbLeftB"></div>
+    </aside>
+    </div>
 
     <footer class="pb-ftr">
         <span id="pbFooter"></span>

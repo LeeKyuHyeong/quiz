@@ -116,19 +116,6 @@ public class PartyController {
         return act(version, () -> gameService.setChooser(team));
     }
 
-    /** 이긴 판 수를 고친다(잘못 올라간 승리). */
-    @PostMapping("/wins")
-    public Map<String, Object> wins(@RequestParam long version, @RequestParam PartyTeam team,
-                                    @RequestParam int delta) {
-        return act(version, () -> gameService.adjustWins(team, delta));
-    }
-
-    /** 남은 인원만 처음으로. */
-    @PostMapping("/reset-people")
-    public Map<String, Object> resetPeople(@RequestParam long version) {
-        return act(version, gameService::resetPeople);
-    }
-
     /** 직전 판정·점수 조작 하나를 취소한다. 여러 번 누르면 차례로 거슬러 간다. */
     @PostMapping("/undo")
     public Map<String, Object> undo(@RequestParam long version) {
@@ -162,10 +149,48 @@ public class PartyController {
 
     @PostMapping("/teams")
     public Map<String, Object> renameTeams(@RequestParam long version, @RequestParam String nameA,
-                                           @RequestParam String nameB,
-                                           @RequestParam(required = false) Integer sizeA,
-                                           @RequestParam(required = false) Integer sizeB) {
-        return act(version, () -> gameService.setTeams(nameA, nameB, sizeA, sizeB));
+                                           @RequestParam String nameB) {
+        return act(version, () -> gameService.renameTeams(nameA, nameB));
+    }
+
+    /** 팀별 참가자 이름. 줄바꿈이나 쉼표로 나눈다. */
+    @PostMapping("/rosters")
+    public Map<String, Object> rosters(@RequestParam long version, @RequestParam String namesA,
+                                       @RequestParam String namesB) {
+        return act(version, () -> gameService.setRosters(namesA, namesB));
+    }
+
+    @PostMapping("/escape")
+    public Map<String, Object> escape(@RequestParam long version, @RequestParam PartyTeam team,
+                                      @RequestParam String name) {
+        return act(version, () -> gameService.escape(team, name));
+    }
+
+    @PostMapping("/escape-cancel")
+    public Map<String, Object> cancelEscape(@RequestParam long version, @RequestParam PartyTeam team,
+                                            @RequestParam String name) {
+        return act(version, () -> gameService.cancelEscape(team, name));
+    }
+
+    /** 1 = 1판, 3 = 3판 2선. */
+    @PostMapping("/best-of")
+    public Map<String, Object> bestOf(@RequestParam long version, @RequestParam int bestOf) {
+        return act(version, () -> gameService.setBestOf(bestOf));
+    }
+
+    @PostMapping("/next-set")
+    public Map<String, Object> nextSet(@RequestParam long version) {
+        return act(version, gameService::nextSet);
+    }
+
+    @PostMapping("/gifts")
+    public Map<String, Object> gifts(@RequestParam long version) {
+        return act(version, gameService::showGifts);
+    }
+
+    @PostMapping("/gifts-hide")
+    public Map<String, Object> hideGifts(@RequestParam long version) {
+        return act(version, gameService::hideGifts);
     }
 
     /** 띄운 문제를 정답 공개 없이 거둔다(죽은 영상·깨진 사진). */

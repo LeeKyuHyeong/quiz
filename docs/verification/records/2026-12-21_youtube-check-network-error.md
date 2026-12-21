@@ -2,7 +2,7 @@
 - 일자: 2026-12-21
 - 유형: 버그 (운영 장애 재발 방지)
 - 우선순위: P0 (곡 풀 전체가 꺼지면 모든 게임이 시작되지 않는다)
-- 판정: 조건부 — 코드·자동 테스트 ✅, 운영 배포·Smoke 🙋(O-040)
+- 판정: 수용 가능 — 코드·자동 테스트·운영 배포·운영 배치 수동 실행 ✅ (배치 재활성화는 O-040)
 
 ## 1. 요청과 목적
 - 사용자가 원한 것: 배치 코드 수정(party 브랜치 open-issues 의 O-035).
@@ -20,7 +20,7 @@
 | 3 | 정상 | 삭제·임베드 불가가 확인된 영상은 전처럼 꺼진다 | ✅ | 기존 `YouTubeVideoCheckBatchTest` 6건 수정 없이 통과 |
 | 4 | 연쇄 | 서버가 YouTube 에 못 붙어도 게임 출제 8경로에서 곡이 나온다. 삭제가 확인된 곡은 전처럼 빠진다 | ✅ | `SongServiceYoutubeNetworkErrorTest` |
 | 5 | 예외 | 한쪽만 네트워크 오류이거나 429·5xx 여도 삭제로 단정하지 않는다 | ✅ | `YouTubeValidationServiceTest#shouldBeUndetermined…` |
-| 6 | 정상 | 운영에서 배치를 수동 실행하면 COMPLETED 이고 곡이 대량으로 꺼지지 않는다 | 🙋 | O-040 |
+| 6 | 정상 | 운영에서 배치를 수동 실행하면 COMPLETED 이고 곡이 대량으로 꺼지지 않는다 | ✅ | 12-21 23:59 수동 실행: SUCCESS, 1886곡 검사, 비활성화 0, 확인 못 함 0, 170초 |
 
 ## 3. 변경 사항
 - `YouTubeValidationService` — 결과에 "확인 못 함"(`isUndetermined`)과 "못 쓰는 영상으로 확인됨"(`isRejected`) 추가. 네트워크 예외·429·5xx 는 확인 못 함.
@@ -38,15 +38,16 @@
 | 재현 | 판정 로직을 바꾸기 전에 새 테스트 실행 | 27건 중 10건 실패(배치 `expected: 0 but was: 2`, 출제 `Expected size: 1 but was: 0`) | ✅ 재현됨 |
 | Unit | `./mvnw test -Dtest='YouTubeValidationServiceTest,YouTubeVideoCheckBatchTest,SongServiceYoutubeNetworkErrorTest'` | 27 passed | ✅ |
 | 전체 회귀 | `./mvnw test -DforkCount=3 -DreuseForks=true` | 519건, 실패 0, Skipped 11 | ✅ |
-| Redis 계약 | 위 실행의 Skipped 11 (Docker 꺼짐) | CI 에서 실행됨 | ⬜ |
-| 사용자 시나리오 | 아래 6번 | 배포 뒤 확인 | 🙋 |
+| Redis 계약 | CI(Actions 50819449095, `1b3ffa1`) | 519건, 실패 0, Skipped 0 | ✅ |
+| 배포 | blue → green, 23:20 완료. 배포 중 3초 간격 125회 응답 확인 | 모두 200 | ✅ |
+| 사용자 시나리오 | 아래 6번(사용자가 운영에서 실행) | 1886곡 검사, 모든 영상 정상 | ✅ |
 
 ## 6. 수동 확인 시나리오
 1. [전제] 배포 완료, 서버 컨테이너에서 YouTube 접속이 됨.
 2. [행동] 관리자 → 배치에서 YouTube 영상 검사를 수동 실행.
 3. [기대 결과] 결과에 "확인 못 함" 이 없고, 꺼진 곡은 실제로 삭제된 영상뿐이다. 접속이 안 되는 상태라면 FAIL 이고 꺼진 곡은 0이다.
 4. 이상 없으면 배치를 다시 켠다.
-- 결과: ☐ 통과 ☐ 실패
+- 결과: ☑ 1~3 통과(12-21 23:59) · 4(재활성화)는 O-040
 
 ## 7. checklist 점검
 - 점검함: 호출처 전수, 장애 추적 로그(곡마다 찍지 않고 실행당 WARN 1줄, 곡별은 DEBUG), 일부 실패·전부 실패·대상 0곡.

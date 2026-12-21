@@ -11,8 +11,8 @@
 
 | 일자 | 기록 | 유형 | 우선순위 | 판정 |
 |---|---|---|---|---|
-| 2026-12-21 | [관리자 노래 검색 — 2페이지 이후에서 검색하면 빈 목록](records/2026-12-21_admin-song-search-page.md) | 버그 | P2 | 조건부 — 로컬 재현·수정 확인 ✅ · 운영 배포 뒤 확인 🙋 O-042 |
-| 2026-12-21 | [YouTube 검사 — 네트워크 오류를 삭제로 보던 문제](records/2026-12-21_youtube-check-network-error.md) | 버그 | P0 | 조건부 — 재현 10건 실패 → 519 ✅(Redis 11 Skipped) · 운영 배포·Smoke 🙋 O-040 · 서버 DNS O-041 |
+| 2026-12-21 | [관리자 노래 검색 — 2페이지 이후에서 검색하면 빈 목록](records/2026-12-21_admin-song-search-page.md) | 버그 | P2 | 조건부 — 로컬 재현·수정 확인 ✅ · 운영 배포 ✅ · 운영 화면 확인 🙋 O-042 |
+| 2026-12-21 | [YouTube 검사 — 네트워크 오류를 삭제로 보던 문제](records/2026-12-21_youtube-check-network-error.md) | 버그 | P0 | **수용 가능** — 재현 10건 실패 → CI 519 ✅(0 Skipped) · 배포 blue→green · 운영 수동 실행 1886곡·비활성화 0 ✅ · 배치 재활성화 O-040 · 서버 DNS O-041 |
 | 2026-12-09 | [Java4Shell 수정 JDK 재배포(green 17.0.20.1 → blue 17.0.21.1)](records/2026-12-09_java4shell-jdk-redeploy.md) | 수정 | P1 | 수용 가능 |
 | 2026-10-13 | [N+1 제거 Part 1 — `Song.genre`(관리자 곡·정답 목록) · `Member.selectedBadge`(랭킹) (career 【확인 43】)](records/2026-10-13_n-plus-one-part1.md) | 수정 (JPA fetch, 스키마 변경 없음) | P2 | **수용 가능** — 재현 테스트 전 ❌(곡 목록 7·랭킹 5) → 후 ✅(2·1) · 렌더링 가드 3 ✅ · OSIV 끔 실험(게시판만 깨짐, 기존 LAZY) · 회귀 507 ✅ · 배포 blue→green·Smoke·실험 4(차이 없음) ✅ O-034 CLOSED · Part 2 ⬜ O-035 |
 | 2026-10-10 | [랭킹 첫 목록 쿼리 인덱스 — `member (status, guess_score)` (career 【확인 42】)](records/2026-10-10_member-ranking-index.md) | 신규 (DB 구조) + 문서 | P2 (운영 반영은 P0 규칙) | **수용 가능**(10-13) — 코드·로컬 DB ✅ · 운영 ALTER·EXPLAIN ✅(ALL+filesort → range·rows 22) · 배포 green→blue·Smoke ✅ · O-032 CLOSED, O-033 은 O-032 로 대체 · 회귀 497 ✅(Redis 11 Skipped, Docker 부재) |

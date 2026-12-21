@@ -352,7 +352,7 @@ public class SongService {
                 YouTubeValidationService.ValidationResult result =
                         youTubeValidationService.validateVideo(song.getYoutubeVideoId());
 
-                if (!result.isValid()) {
+                if (result.isRejected()) {
                     validationFailCount++;
                     continue;
                 }
@@ -817,7 +817,7 @@ public class SongService {
                 YouTubeValidationService.ValidationResult result =
                         youTubeValidationService.validateVideo(song.getYoutubeVideoId());
 
-                if (!result.isValid()) {
+                if (result.isRejected()) {
                     continue; // 다음 곡 시도
                 }
             }
@@ -851,7 +851,7 @@ public class SongService {
                 YouTubeValidationService.ValidationResult result =
                         youTubeValidationService.validateVideo(song.getYoutubeVideoId());
 
-                if (!result.isValid()) {
+                if (result.isRejected()) {
                     continue; // 다음 곡 시도
                 }
             }
@@ -896,7 +896,7 @@ public class SongService {
                 YouTubeValidationService.ValidationResult result =
                         youTubeValidationService.validateVideo(song.getYoutubeVideoId());
 
-                if (!result.isValid()) {
+                if (result.isRejected()) {
                     validationFailCount++;
                     continue; // 다음 곡으로 (대체됨)
                 }
@@ -934,7 +934,7 @@ public class SongService {
                 YouTubeValidationService.ValidationResult result =
                         youTubeValidationService.validateVideo(song.getYoutubeVideoId());
 
-                if (!result.isValid()) {
+                if (result.isRejected()) {
                     continue; // 다음 곡 시도
                 }
             }
@@ -963,7 +963,7 @@ public class SongService {
             if (song.getYoutubeVideoId() != null && !song.getYoutubeVideoId().isEmpty()) {
                 YouTubeValidationService.ValidationResult result =
                         youTubeValidationService.validateVideo(song.getYoutubeVideoId());
-                if (!result.isValid()) {
+                if (result.isRejected()) {
                     continue;
                 }
             }
@@ -1009,7 +1009,7 @@ public class SongService {
                 YouTubeValidationService.ValidationResult result =
                         youTubeValidationService.validateVideo(song.getYoutubeVideoId());
 
-                if (!result.isValid()) {
+                if (result.isRejected()) {
                     continue;
                 }
             }
@@ -1039,7 +1039,7 @@ public class SongService {
                 YouTubeValidationService.ValidationResult result =
                         youTubeValidationService.validateVideo(song.getYoutubeVideoId());
 
-                if (!result.isValid()) {
+                if (result.isRejected()) {
                     continue;
                 }
             }

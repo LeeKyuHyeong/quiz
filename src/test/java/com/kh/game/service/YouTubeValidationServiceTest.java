@@ -5,10 +5,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.IOException;
+import java.net.ConnectException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -199,6 +202,63 @@ class YouTubeValidationServiceTest {
         ValidationResult result = service.validateVideo("deletedVideo");
 
         // then
+        assertThat(result.isValid()).isFalse();
+    }
+
+    @Test
+    @DisplayName("둘 다 네트워크 오류 → 삭제가 아니라 '확인 못 함'")
+    void shouldBeUndeterminedWhenBothNetworkErrors() throws Exception {
+        when(httpClient.send(any(HttpRequest.class), any()))
+                .thenThrow(new ConnectException());
+
+        assertUndetermined(service.validateVideo("videoId"));
+    }
+
+    @Test
+    @DisplayName("oEmbed 404 + 썸네일 네트워크 오류 → 확인 못 함")
+    void shouldBeUndeterminedWhenOnlyThumbnailHasNetworkError() throws Exception {
+        givenOEmbedStatus(404);
+        when(httpClient.send(any(HttpRequest.class), eq(HttpResponse.BodyHandlers.ofByteArray())))
+                .thenThrow(new IOException("Connection reset"));
+
+        assertUndetermined(service.validateVideo("videoId"));
+    }
+
+    @ParameterizedTest(name = "oEmbed {0} + 썸네일 {1}")
+    @CsvSource({"429, 404", "500, 404", "503, 404", "404, 429", "404, 503"})
+    @DisplayName("YouTube 가 일시 오류(429·5xx)를 주면 → 확인 못 함")
+    void shouldBeUndeterminedOnTemporaryHttpError(int oEmbedStatus, int thumbnailStatus) throws Exception {
+        givenOEmbedStatus(oEmbedStatus);
+        when(httpClient.send(any(HttpRequest.class), eq(HttpResponse.BodyHandlers.ofByteArray())))
+                .thenReturn(thumbnailResponse);
+        when(thumbnailResponse.statusCode()).thenReturn(thumbnailStatus);
+
+        assertUndetermined(service.validateVideo("videoId"));
+    }
+
+    @Test
+    @DisplayName("둘 다 '없음'으로 답하면 → 못 쓰는 영상으로 확정")
+    void shouldBeRejectedWhenBothConfirmMissing() throws Exception {
+        givenOEmbedStatus(404);
+        when(httpClient.send(any(HttpRequest.class), eq(HttpResponse.BodyHandlers.ofByteArray())))
+                .thenReturn(thumbnailResponse);
+        when(thumbnailResponse.statusCode()).thenReturn(404);
+
+        ValidationResult result = service.validateVideo("deletedVideo");
+
+        assertThat(result.isRejected()).isTrue();
+        assertThat(result.isUndetermined()).isFalse();
+    }
+
+    private void givenOEmbedStatus(int status) throws Exception {
+        when(httpClient.send(any(HttpRequest.class), eq(HttpResponse.BodyHandlers.ofString())))
+                .thenReturn(oEmbedResponse);
+        when(oEmbedResponse.statusCode()).thenReturn(status);
+    }
+
+    private void assertUndetermined(ValidationResult result) {
+        assertThat(result.isUndetermined()).isTrue();
+        assertThat(result.isRejected()).isFalse();
         assertThat(result.isValid()).isFalse();
     }
 }

@@ -75,6 +75,11 @@ public class YouTubeValidationService {
             return ValidationResult.valid();
         }
 
+        // 한쪽이라도 확인하지 못했으면 삭제로 단정하지 않는다
+        if (oEmbedResult.isUndetermined() || thumbnailResult.isUndetermined()) {
+            return ValidationResult.undetermined(oEmbedResult.getError(), thumbnailResult.getError());
+        }
+
         // 둘 다 실패 → 삭제된 영상
         return ValidationResult.invalid(oEmbedResult.getError(), thumbnailResult.getError());
     }
@@ -98,12 +103,14 @@ public class YouTubeValidationService {
                 return OEmbedResult.success();
             } else if (statusCode == 401 || statusCode == 403) {
                 return OEmbedResult.embedDisabled();
+            } else if (isTemporaryError(statusCode)) {
+                return OEmbedResult.undetermined("HTTP " + statusCode);
             } else {
                 return OEmbedResult.failed("HTTP " + statusCode);
             }
         } catch (Exception e) {
             log.debug("oEmbed 체크 실패 [{}]: {}", videoId, e.getMessage());
-            return OEmbedResult.failed("네트워크 오류: " + e.getMessage());
+            return OEmbedResult.undetermined("네트워크 오류: " + e.getMessage());
         }
     }
 
@@ -123,6 +130,10 @@ public class YouTubeValidationService {
             HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
             int statusCode = response.statusCode();
 
+            if (isTemporaryError(statusCode)) {
+                return ThumbnailResult.undetermined("HTTP " + statusCode);
+            }
+
             if (statusCode != 200) {
                 return ThumbnailResult.invalid("HTTP " + statusCode);
             }
@@ -135,8 +146,15 @@ public class YouTubeValidationService {
             return ThumbnailResult.valid();
         } catch (Exception e) {
             log.debug("썸네일 체크 실패 [{}]: {}", videoId, e.getMessage());
-            return ThumbnailResult.invalid("네트워크 오류: " + e.getMessage());
+            return ThumbnailResult.undetermined("네트워크 오류: " + e.getMessage());
         }
+    }
+
+    /**
+     * 영상 유무와 상관없는 YouTube 쪽 일시 오류 (요청 제한·서버 오류)
+     */
+    private static boolean isTemporaryError(int statusCode) {
+        return statusCode == 429 || statusCode >= 500;
     }
 
     // ===== 결과 클래스들 =====
@@ -147,26 +165,34 @@ public class YouTubeValidationService {
     public static class ValidationResult {
         private final boolean valid;
         private final boolean embedDisabled;
+        private final boolean undetermined;
         private final String oEmbedError;
         private final String thumbnailError;
 
-        private ValidationResult(boolean valid, boolean embedDisabled, String oEmbedError, String thumbnailError) {
+        private ValidationResult(boolean valid, boolean embedDisabled, boolean undetermined,
+                                 String oEmbedError, String thumbnailError) {
             this.valid = valid;
             this.embedDisabled = embedDisabled;
+            this.undetermined = undetermined;
             this.oEmbedError = oEmbedError;
             this.thumbnailError = thumbnailError;
         }
 
         public static ValidationResult valid() {
-            return new ValidationResult(true, false, null, null);
+            return new ValidationResult(true, false, false, null, null);
         }
 
         public static ValidationResult invalid(String oEmbedError, String thumbnailError) {
-            return new ValidationResult(false, false, oEmbedError, thumbnailError);
+            return new ValidationResult(false, false, false, oEmbedError, thumbnailError);
         }
 
         public static ValidationResult embedDisabled() {
-            return new ValidationResult(false, true, "임베드 불가", null);
+            return new ValidationResult(false, true, false, "임베드 불가", null);
+        }
+
+        /** 네트워크 오류 등으로 확인하지 못함. 영상이 없다는 뜻이 아니다. */
+        public static ValidationResult undetermined(String oEmbedError, String thumbnailError) {
+            return new ValidationResult(false, false, true, oEmbedError, thumbnailError);
         }
 
         public boolean isValid() {
@@ -175,6 +201,15 @@ public class YouTubeValidationService {
 
         public boolean isEmbedDisabled() {
             return embedDisabled;
+        }
+
+        public boolean isUndetermined() {
+            return undetermined;
+        }
+
+        /** 못 쓰는 영상으로 확인됨(삭제·임베드 불가). 곡을 끄거나 게임에서 빼는 판단은 이 값으로 한다. */
+        public boolean isRejected() {
+            return !valid && !undetermined;
         }
 
         public String getOEmbedError() {
@@ -191,6 +226,8 @@ public class YouTubeValidationService {
                 return "ValidationResult[유효]";
             } else if (embedDisabled) {
                 return "ValidationResult[임베드 불가]";
+            } else if (undetermined) {
+                return String.format("ValidationResult[확인 못 함: oEmbed=%s, 썸네일=%s]", oEmbedError, thumbnailError);
             } else {
                 return String.format("ValidationResult[무효: oEmbed=%s, 썸네일=%s]", oEmbedError, thumbnailError);
             }
@@ -203,24 +240,30 @@ public class YouTubeValidationService {
     private static class OEmbedResult {
         private final boolean success;
         private final boolean embedDisabled;
+        private final boolean undetermined;
         private final String error;
 
-        private OEmbedResult(boolean success, boolean embedDisabled, String error) {
+        private OEmbedResult(boolean success, boolean embedDisabled, boolean undetermined, String error) {
             this.success = success;
             this.embedDisabled = embedDisabled;
+            this.undetermined = undetermined;
             this.error = error;
         }
 
         static OEmbedResult success() {
-            return new OEmbedResult(true, false, null);
+            return new OEmbedResult(true, false, false, null);
         }
 
         static OEmbedResult embedDisabled() {
-            return new OEmbedResult(false, true, "임베드 불가");
+            return new OEmbedResult(false, true, false, "임베드 불가");
         }
 
         static OEmbedResult failed(String error) {
-            return new OEmbedResult(false, false, error);
+            return new OEmbedResult(false, false, false, error);
+        }
+
+        static OEmbedResult undetermined(String error) {
+            return new OEmbedResult(false, false, true, error);
         }
 
         boolean isSuccess() {
@@ -229,6 +272,10 @@ public class YouTubeValidationService {
 
         boolean isEmbedDisabled() {
             return embedDisabled;
+        }
+
+        boolean isUndetermined() {
+            return undetermined;
         }
 
         String getError() {
@@ -241,19 +288,29 @@ public class YouTubeValidationService {
      */
     private static class ThumbnailResult {
         private final boolean valid;
+        private final boolean undetermined;
         private final String error;
 
-        private ThumbnailResult(boolean valid, String error) {
+        private ThumbnailResult(boolean valid, boolean undetermined, String error) {
             this.valid = valid;
+            this.undetermined = undetermined;
             this.error = error;
         }
 
         static ThumbnailResult valid() {
-            return new ThumbnailResult(true, null);
+            return new ThumbnailResult(true, false, null);
         }
 
         static ThumbnailResult invalid(String error) {
-            return new ThumbnailResult(false, error);
+            return new ThumbnailResult(false, false, error);
+        }
+
+        static ThumbnailResult undetermined(String error) {
+            return new ThumbnailResult(false, true, error);
+        }
+
+        boolean isUndetermined() {
+            return undetermined;
         }
 
         boolean isValid() {

@@ -1,5 +1,7 @@
 package com.kh.game.batch;
 
+import com.kh.game.entity.BatchConfig;
+import com.kh.game.entity.BatchExecutionHistory;
 import com.kh.game.entity.Song;
 import com.kh.game.repository.SongRepository;
 import com.kh.game.service.BatchService;
@@ -13,6 +15,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.net.ConnectException;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -168,6 +173,52 @@ class YouTubeVideoCheckBatchTest {
         // then
         assertThat(disabledCount).isEqualTo(1);
         assertThat(song.getUseYn()).isEqualTo("N");
+    }
+
+    @Test
+    @DisplayName("서버 네트워크가 끊겨 전부 확인하지 못하면 → 한 곡도 끄지 않고 실행 결과는 FAIL (2026-12-20 운영에서 1862곡이 꺼짐)")
+    void shouldKeepAllSongsAndFailWhenNetworkIsDown() throws Exception {
+        HttpClient brokenClient = mock(HttpClient.class);
+        when(brokenClient.send(any(HttpRequest.class), any())).thenThrow(new ConnectException());
+        batch = new YouTubeVideoCheckBatch(songRepository, batchService, new YouTubeValidationService(brokenClient));
+
+        Song song1 = createSong(1L, "video1", "Y");
+        Song song2 = createSong(2L, "video2", "Y");
+        when(songRepository.findByUseYnAndYoutubeVideoIdIsNotNull("Y")).thenReturn(List.of(song1, song2));
+        BatchExecutionHistory history = new BatchExecutionHistory();
+        when(batchService.createExecutionHistory(any(), any())).thenReturn(history);
+
+        int disabledCount = batch.execute(BatchExecutionHistory.ExecutionType.SCHEDULED);
+
+        assertThat(disabledCount).isZero();
+        assertThat(song1.getUseYn()).isEqualTo("Y");
+        assertThat(song2.getUseYn()).isEqualTo("Y");
+        verify(songRepository, never()).save(any(Song.class));
+        verify(batchService, never()).recordAffectedSong(any(), any(), any(), any(), any());
+        verify(batchService).completeExecution(eq(history), eq(BatchConfig.ExecutionResult.FAIL),
+                contains("확인 못 함: 2곡"), eq(0), anyLong());
+    }
+
+    @Test
+    @DisplayName("일부만 확인하지 못하면 → 확인된 삭제 곡만 끄고 결과에 못 한 수를 남긴다")
+    void shouldDisableOnlyConfirmedWhenSomeUndetermined() {
+        Song unknownSong = createSong(1L, "unknown", "Y");
+        Song deletedSong = createSong(2L, "deleted", "Y");
+        when(songRepository.findByUseYnAndYoutubeVideoIdIsNotNull("Y")).thenReturn(List.of(unknownSong, deletedSong));
+        when(youTubeValidationService.validateVideo("unknown"))
+                .thenReturn(ValidationResult.undetermined("네트워크 오류: null", "네트워크 오류: null"));
+        when(youTubeValidationService.validateVideo("deleted"))
+                .thenReturn(ValidationResult.invalid("HTTP 404", "HTTP 404"));
+        BatchExecutionHistory history = new BatchExecutionHistory();
+        when(batchService.createExecutionHistory(any(), any())).thenReturn(history);
+
+        int disabledCount = batch.execute(BatchExecutionHistory.ExecutionType.SCHEDULED);
+
+        assertThat(disabledCount).isEqualTo(1);
+        assertThat(unknownSong.getUseYn()).isEqualTo("Y");
+        assertThat(deletedSong.getUseYn()).isEqualTo("N");
+        verify(batchService).completeExecution(eq(history), eq(BatchConfig.ExecutionResult.SUCCESS),
+                contains("확인 못 함: 1곡"), eq(1), anyLong());
     }
 
     private Song createSong(Long id, String youtubeVideoId, String useYn) {

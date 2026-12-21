@@ -141,7 +141,7 @@ Spring Boot 3.4.1 + Java 17 + JPA + MariaDB 11.8 + Thymeleaf + STOMP/SockJS. `Co
 
 ### 알아야 할 서비스 규칙
 - **정답 판정**: 정규화(소문자, 공백·특수문자 제거, 영숫자+한글만) 후 `Song.title`과 `SongAnswer` 모두 비교. `AnswerGeneratorUtil`이 영→한 음역 변형 생성(~700 단어 표).
-- **YouTube 검증**: oEmbed → 썸네일 크기 2단계(삭제 영상 감지). **금칙어**: `ConcurrentHashMap` 캐시, 변경 시 자동 리로드.
+- **YouTube 검증**: oEmbed → 썸네일 크기 2단계(삭제 영상 감지). 네트워크 오류·429·5xx 는 "확인 못 함"이라 곡을 끄거나 빼지 않는다 — 판단은 `!isValid()` 가 아니라 `isRejected()` 로. **금칙어**: `ConcurrentHashMap` 캐시, 변경 시 자동 리로드.
 - **DataInitializer**: `count()==0`일 때 메뉴·금칙어·뱃지·팬 챌린지 단계 seed. 기본 admin·테스트 회원은 prod에서 생성 안 함.
 - **메일**: `BrevoMailClient` 한 곳(HTTPS, cafe24가 SMTP outbound 차단). 인증 코드·임시 비밀번호 모두 경유. `EmailVerificationService`는 가입·비밀번호 재설정 공용(`email_verification` 한 테이블).
 - **비밀번호**: BCrypt라 "찾기" 없음. 관리자 초기화(`/admin/member/reset-password/{id}`)는 12자 임시 비밀번호를 **메일 성공 후에만** 저장(본인 불가). 본인 재설정(`/auth/password-reset`)은 코드 인증 → 저장 → `MemberSessionService`로 세션 만료.

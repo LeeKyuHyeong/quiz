@@ -23,6 +23,7 @@ import java.util.List;
  * 검증 로직:
  * - oEmbed API + 썸네일 이중 체크
  * - 둘 다 실패해야 비활성화
+ * - 네트워크 오류 등으로 확인하지 못한 곡은 끄지 않음
  *
  * 비활성화 사유:
  * - 삭제된 영상
@@ -45,6 +46,7 @@ public class YouTubeVideoCheckBatch {
         int totalChecked = 0;
         int deletedCount = 0;
         int embedDisabledCount = 0;
+        int undeterminedCount = 0;
         StringBuilder resultMessage = new StringBuilder();
         BatchExecutionHistory history = null;
 
@@ -67,7 +69,14 @@ public class YouTubeVideoCheckBatch {
 
                 ValidationResult result = youTubeValidationService.validateVideo(videoId);
 
-                if (!result.isValid()) {
+                if (result.isUndetermined()) {
+                    // 네트워크 오류는 영상이 없다는 근거가 아니므로 곡을 끄지 않는다
+                    undeterminedCount++;
+                    log.debug("확인 못 함: [ID:{}] (videoId: {}) - {}", song.getId(), videoId, result);
+                    continue;
+                }
+
+                if (result.isRejected()) {
                     song.setUseYn("N");
                     songRepository.save(song);
 
@@ -100,7 +109,9 @@ public class YouTubeVideoCheckBatch {
             int totalDisabled = deletedCount + embedDisabledCount;
 
             // 결과 메시지 생성
-            if (totalDisabled == 0) {
+            if (totalDisabled == 0 && undeterminedCount > 0) {
+                resultMessage.append(String.format("전체 %d곡 검사.", totalChecked));
+            } else if (totalDisabled == 0) {
                 resultMessage.append(String.format("전체 %d곡 검사 완료. 모든 영상 정상.", totalChecked));
             } else {
                 resultMessage.append(String.format("전체 %d곡 중 %d곡 비활성화", totalChecked, totalDisabled));
@@ -119,13 +130,24 @@ public class YouTubeVideoCheckBatch {
                 }
             }
 
+            if (undeterminedCount > 0) {
+                resultMessage.append(String.format(" 확인 못 함: %d곡 (YouTube 연결 오류, 곡 유지)", undeterminedCount));
+                log.warn("[{}] YouTube 연결 오류로 {}곡 중 {}곡을 확인하지 못함 (곡 유지)",
+                        BATCH_ID, totalChecked, undeterminedCount);
+            }
+
             long executionTime = System.currentTimeMillis() - startTime;
+
+            // 한 곡도 확인하지 못했으면 실패로 남겨 관리자 화면에서 보이게 한다
+            BatchConfig.ExecutionResult executionResult = undeterminedCount > 0 && undeterminedCount == totalChecked
+                    ? BatchConfig.ExecutionResult.FAIL
+                    : BatchConfig.ExecutionResult.SUCCESS;
 
             // 배치 실행 완료 기록
             if (history != null && batchService != null) {
                 batchService.completeExecution(
                         history,
-                        BatchConfig.ExecutionResult.SUCCESS,
+                        executionResult,
                         resultMessage.toString().trim(),
                         totalDisabled,
                         executionTime

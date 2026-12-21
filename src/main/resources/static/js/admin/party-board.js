@@ -166,7 +166,7 @@
             case 'END':
                 return resultTitle(state);
             default:
-                return state.round > 0 ? '라운드 ' + state.round : '파티 퀴즈';
+                return state.round > 0 ? '라운드 ' + state.round : '제 1회 연말파티';
         }
     }
 

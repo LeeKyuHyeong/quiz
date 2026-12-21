@@ -199,6 +199,8 @@ function initSongTabScripts() {
         filterForm.addEventListener('submit', (e) => {
             e.preventDefault();
             handleFormSubmit();
+            // 보던 페이지 번호로 검색하면 결과가 그보다 적을 때 빈 목록이 나온다
+            filterForm.querySelector('input[name="page"]').value = '0';
             const params = new URLSearchParams(new FormData(filterForm)).toString();
             loadTabContent('song', params);
         });

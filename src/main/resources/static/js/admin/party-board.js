@@ -21,16 +21,6 @@
         SONG: '노래', SCREEN: '드라마·영화', ANIME: '애니', GAME: '게임',
         PERSON: '인물', QUIZ: '초성·이모지', SOUND: '시그널·CM'
     };
-    const CATEGORY_GUIDE = {
-        SONG: '노래를 듣고 제목을 맞히세요',
-        SCREEN: '장면 사진을 보고 드라마·영화 제목을 맞히세요',
-        ANIME: '장면이나 주제가로 애니 제목을 맞히세요',
-        GAME: '소리와 힌트로 캐릭터나 게임 이름을 맞히세요',
-        PERSON: '사진을 보고 누구인지 맞히세요',
-        QUIZ: '초성이나 이모지를 보고 정답을 맞히세요',
-        SOUND: '시그널·CM송을 듣고 프로그램이나 브랜드를 맞히세요'
-    };
-    const GAME_TITLE_SUB = '게임 맞히기';
     const ALL = '전체';
 
     let version = null;
@@ -231,7 +221,7 @@
             sub.textContent = '';
         } else if (openCategory) {
             setTitle(CATEGORY_LABEL[openCategory]);
-            sub.textContent = CATEGORY_GUIDE[openCategory];
+            sub.textContent = '';
             renderSubs();
         } else {
             setTitle('유형을 고르세요');
@@ -260,12 +250,10 @@
             });
             const head = el('span', 'pb-type-head');
             head.append(el('span', '', CATEGORY_LABEL[category]), el('b', '', formatCount(total)));
-            // 안내 문구와 상세 유형은 같은 자리 — 마우스를 올리면 바뀐다(css)
+            // 상세 유형과 남은 수
             const body = el('span', 'pb-type-body');
-            body.append(el('span', 'pb-type-guide', CATEGORY_GUIDE[category]));
             const subs = subNames(category);
             if (subs.length > 0) {
-                card.classList.add('has-subs');
                 const list = el('span', 'pb-type-subs');
                 subs.forEach((name) => {
                     const chip = el('span', countOf(category, name) === 0 ? 'empty' : '', name + ' ');
@@ -360,11 +348,9 @@
         $('pbText').textContent = item.presentation === 'TEXT' ? withoutLabel(item.questionText) : '';
         $('pbListen').hidden = item.presentation !== 'AUDIO';
         const cmd = state.player.cmd;
-        $('pbListenTitle').textContent = !cmd ? '🎧 곧 소리가 나옵니다'
-            : cmd === 'PAUSE' ? '⏸ 멈춤 — 정답은?' : '🎧 듣고 맞히세요';
-        $('pbListenSub').textContent = item.presentation === 'AUDIO' ? whatToSay(item) : '';
-        $('pbSay').hidden = item.presentation !== 'IMAGE';
-        $('pbSay').textContent = broken ? BROKEN_IMAGE : item.presentation === 'IMAGE' ? whatToSay(item) : '';
+        $('pbListenTitle').textContent = cmd === 'PAUSE' ? '⏸' : '🎧';
+        $('pbSay').hidden = !broken;
+        $('pbSay').textContent = broken ? BROKEN_IMAGE : '';
 
         const turn = $('pbTurn');
         turn.className = 'pb-turn';
@@ -496,50 +482,10 @@
         }
     }
 
+    // 규칙·진행 설명은 MC 가 말로 한다 — 바닥 줄에는 확정된 승리만 둔다
     function footerOf(state) {
-        switch (state.phase) {
-            case 'SHOW':
-                return state.freeChallenge ? '자유 도전 — 먼저 맞히는 팀이 득점'
-                    : state.bothWrong ? '곧 정답 공개'
-                        : '먼저 손 든 사람만 · 오답이면 상대 팀 기회';
-            // 맞힌 팀이 이어서 고른다, 못 맞힌 라운드는 직전에 안 고른 팀 (plan §4-5)
-            case 'REVEAL':
-            case 'SCORES':
-                return [state.setWinner ? names[state.setWinner] + ' 승리 확정' : '',
-                    state.chooser ? '다음 유형 선택 → ' + names[state.chooser] : ''].filter(Boolean).join('  |  ');
-            case 'END':
-                return state.practice ? '곧 본게임을 시작합니다'
-                    : state.match.over ? '수고하셨습니다!' : '곧 다음 판을 시작합니다';
-            case 'GIFT':
-                return state.match.bestOf > 1 && Object.values(state.gifts).some((list) => list.some((gift) => gift.numbers.length > 1))
-                    ? '판마다 탈출 번호를 더해 작은 사람부터 · 같으면 마지막 판에서 먼저 나간 사람'
-                    : '먼저 탈출한 사람부터 · 못 나간 사람끼리는 추첨';
-            default:
-                return state.practice ? '연습경기 결과는 본게임에 들어가지 않습니다'
-                    : state.setWinner ? names[state.setWinner] + ' 승리 확정' : '';
-        }
-    }
-
-    /** 무엇을 말해야 정답인지 — docs/party-content/README.md "MC 판정 규칙" 의 참가자용 요약. */
-    function whatToSay(item) {
-        switch (item.category) {
-            case 'SCREEN':
-                return '드라마·영화 제목을 말하면 정답 (배우 이름 아님)';
-            case 'PERSON':
-                return '이름을 말하면 정답';
-            case 'SONG':
-                return '노래 제목을 말하면 정답';
-            case 'ANIME':
-                return '애니 제목을 말하면 정답';
-            case 'SOUND':
-                return '프로그램·브랜드 이름을 말하면 정답';
-            case 'GAME':
-                return item.subCategory === GAME_TITLE_SUB
-                    ? '게임 이름을 말하면 정답'
-                    : '캐릭터·유닛·맵 이름을 말하면 정답';
-            default:
-                return '';
-        }
+        const decided = state.phase !== 'SHOW' && state.phase !== 'END' && state.phase !== 'GIFT';
+        return decided && state.setWinner ? names[state.setWinner] + ' 승리 확정' : '';
     }
 
     function showConn(message) {

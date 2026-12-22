@@ -363,23 +363,9 @@
     color: var(--warning);
 }
 
-/* 안내 문구와 상세 유형을 같은 칸에 겹쳐 둔다 — 마우스를 올려도 카드 크기가 바뀌지 않게 */
 .pb-type-body {
     display: grid;
     flex: 1;
-}
-
-.pb-type-guide,
-.pb-type-subs {
-    grid-area: 1 / 1;
-    transition: opacity 0.2s;
-}
-
-.pb-type-guide {
-    color: var(--text-secondary);
-    font-size: calc(var(--pb-u) * 1.7);
-    line-height: 1.4;
-    word-break: keep-all;
 }
 
 .pb-type-subs {
@@ -387,17 +373,6 @@
     flex-wrap: wrap;
     align-content: flex-start;
     gap: calc(var(--pb-u) * 0.5);
-    opacity: 0;
-}
-
-.pb-type.has-subs:hover .pb-type-guide,
-.pb-type.has-subs:focus-visible .pb-type-guide {
-    opacity: 0;
-}
-
-.pb-type.has-subs:hover .pb-type-subs,
-.pb-type.has-subs:focus-visible .pb-type-subs {
-    opacity: 1;
 }
 
 .pb-type-subs span {

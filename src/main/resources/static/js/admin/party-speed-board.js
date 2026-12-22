@@ -27,6 +27,7 @@
     let rechoosing = false;     // 고른 뒤 [다시 고르기] 를 눌렀다
     let firstTeam = null;       // 시작 전에 먼저 할 팀으로 누른 팀
     let picking = false;
+    let revealed = false;       // 결과 화면에서 선택권을 열었다
 
     const $ = (id) => document.getElementById(id);
     const root = $('partySpeedBoard');
@@ -122,18 +123,26 @@
 
         if (phase === 'RESULT') {
             ['A', 'B'].forEach((t) => {
-                $('sbBigName' + t).textContent = name(t) + ' · ' + state.limits[t] + '초';
+                $('sbBigName' + t).textContent = name(t) + '\n' + state.limits[t] + '초 · 패스 ' + state.results[t].pass;
                 $('sbBigCorrect' + t).textContent = state.results[t].correct;
-                $('sbBig' + t).classList.toggle('win', state.firstPick === t);
             });
-            $('sbFirstPick').textContent = state.firstPick
-                ? '첫 유형 선택권 → ' + name(state.firstPick)
-                : '동점 — MC 재량';
+            renderFirstPick(state);
+        } else {
+            revealed = false;
         }
 
         $('sbFooter').textContent = showRun
             ? (state.word ? '맞히는 사람은 TV 에 등 돌리기' : '')
             : '';
+    }
+
+    // 선택권은 MC 가 발표할 때 결과 화면을 눌러 연다
+    function renderFirstPick(state) {
+        ['A', 'B'].forEach((t) => {
+            $('sbBig' + t).classList.toggle('win', revealed && state.firstPick === t);
+        });
+        $('sbFirstPick').textContent = !revealed ? '선택권은?'
+            : state.firstPick ? '첫 유형 선택권 → ' + name(state.firstPick) : '동점';
     }
 
     /** (먼저 할 팀) → 주제 목록 → 고른 주제(콘솔이 시작할 때까지). 제목 앞에 고르는 팀 이름표를 붙인다. */
@@ -154,10 +163,7 @@
         $('sbPickTeams').querySelectorAll('[data-team]').forEach((node) => {
             node.textContent = name(node.dataset.team);
         });
-        $('sbWaitSub').textContent = picked ? '선택 완료 · 곧 시작합니다'
-            : team ? state.limits[team] + '초 동안 많이 맞히면 승리'
-                : name('A') + ' ' + state.limits.A + '초 · ' + name('B') + ' ' + state.limits.B
-                    + '초 · 이긴 팀이 본게임 첫 유형 선택';
+        $('sbWaitSub').textContent = picked ? '선택 완료 · 곧 시작합니다' : '';
         $('sbTopicBox').hidden = picked || needsTeam || topicsVersion === null;
         $('sbBack').hidden = needsTeam && !rechoosing;
         $('sbBack').textContent = picked ? '다시 고르기' : '← 뒤로';
@@ -215,6 +221,10 @@
         $('sbConn').hidden = false;
     }
 
+    $('sbResult').addEventListener('click', () => {
+        revealed = true;
+        renderFirstPick(current);
+    });
     $('sbNextTeam').addEventListener('click', () => {
         nextTeamOpen = true;
         render(current);

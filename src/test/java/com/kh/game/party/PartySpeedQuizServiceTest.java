@@ -721,7 +721,7 @@ class PartySpeedQuizServiceTest {
     // ---------- 결과 ----------
 
     @Test
-    @DisplayName("[정상] 두 팀이 끝나면 정답 수가 많은 팀이 첫 선택권, 동점이면 없음")
+    @DisplayName("[정상] 두 팀이 끝나면 정답 수가 많은 팀이 첫 선택권")
     void result() {
         words("동물", "코끼리", "기린", "사자", "호랑이", "하마", "타조");
         begin(PartyTeam.A);
@@ -740,6 +740,34 @@ class PartySpeedQuizServiceTest {
 
         service.undo();
         assertThat(service.boardView().phase()).isEqualTo("RESULT");
+        assertThat(service.boardView().firstPick()).isNull();
+    }
+
+    @Test
+    @DisplayName("[경계] 정답 수가 같으면 패스가 적은 팀이 첫 선택권")
+    void tieIsBrokenByFewerPasses() {
+        words("동물", "코끼리", "기린", "사자", "호랑이", "하마", "타조",
+                "여우", "늑대", "사슴", "토끼", "거북", "펭귄");
+        begin(PartyTeam.A);
+        service.correct();
+        service.pass();
+        service.finish();
+
+        begin(PartyTeam.B);
+        service.correct();
+        service.finish();
+
+        assertThat(service.boardView().firstPick()).isEqualTo("B");
+
+        service.rematch();
+        begin(PartyTeam.A);
+        service.correct();
+        service.pass();
+        service.finish();
+        begin(PartyTeam.B);
+        service.correct();
+        service.pass();
+        service.finish();
         assertThat(service.boardView().firstPick()).isNull();
     }
 

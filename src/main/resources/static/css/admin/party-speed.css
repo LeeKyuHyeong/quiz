@@ -345,3 +345,12 @@
         font-size: 1.75rem;
     }
 }
+
+/* 결과 화면 — 팀 이름과 시간·패스를 두 줄로. 누르면 선택권이 열린다 */
+#sbResult {
+    cursor: pointer;
+}
+
+#sbResult .pb-bt span {
+    white-space: pre-line;
+}

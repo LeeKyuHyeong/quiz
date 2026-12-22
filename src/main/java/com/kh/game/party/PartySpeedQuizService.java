@@ -455,11 +455,14 @@ public class PartySpeedQuizService {
         return new PartySpeedState.Word(item.getId(), item.getAnswer(), item.getSubCategory());
     }
 
-    /** 정답 수가 많은 팀. 동점이면 null(MC 재량). */
+    /** 정답 수가 많은 팀, 같으면 패스가 적은 팀. 둘 다 같으면 null(앱은 정하지 않는다). */
     private String firstPick(PartySpeedState state) {
-        int a = state.getResults().get(PartyTeam.A).getCorrect();
-        int b = state.getResults().get(PartyTeam.B).getCorrect();
-        return a == b ? null : (a > b ? PartyTeam.A : PartyTeam.B).name();
+        var a = state.getResults().get(PartyTeam.A);
+        var b = state.getResults().get(PartyTeam.B);
+        int difference = a.getCorrect() != b.getCorrect()
+                ? a.getCorrect() - b.getCorrect()
+                : b.getPass() - a.getPass();
+        return difference == 0 ? null : (difference > 0 ? PartyTeam.A : PartyTeam.B).name();
     }
 
     private void commit(PartySpeedState state) {

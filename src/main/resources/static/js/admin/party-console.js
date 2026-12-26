@@ -15,6 +15,7 @@
     'use strict';
 
     const POLL_MS = 1000;
+    const CLIP_CHECK_MS = 50;
     const BASE = '/admin/party/';
     const ALL = '전체';
     const PLAYER_MODE_KEY = 'party-player-mode';
@@ -293,7 +294,7 @@
         $('pcClip').hidden = !isAudio;
         if (isAudio) {
             $('pcClip').textContent = formatSeconds(item.startTime || 0) + ' 부터'
-                + (item.duration ? ' ' + item.duration + '초' : '');
+                + (item.duration ? ' ' + item.duration + '초' + (clipEnd(item) ? ' (자동 정지)' : '') : '');
         }
         $('pcRule').textContent = '판정 규칙 · ' + card.category + ': ' + (RULES[card.category] || '')
             + ' / 공통: ' + COMMON_RULE;
@@ -593,6 +594,21 @@
         cuedKey = key;
         hidePlayerWarn();
         YouTubePlayerManager.loadVideo(item.videoId, item.startTime || 0);
+    }
+
+    /** 정답이 들리기 직전 위치(초). 길이를 적은 문제만 — 노래의 길이는 곡 전체 길이라 쓰지 않는다. */
+    function clipEnd(item) {
+        return item.duration && item.category !== 'SONG' ? (item.startTime || 0) + item.duration : null;
+    }
+
+    /** 적어 둔 길이에서 멈추고 처음 위치로 다시 건다 — 다시 재생해도 같은 구간만 나온다. 정답 공개 뒤에는 끝까지 나온다. */
+    function stopAtClipEnd() {
+        if (!ytReady || !cuedKey || !state || !state.item || state.phase === 'REVEAL') return;
+        const end = clipEnd(state.item);
+        if (end === null || !YouTubePlayerManager.isPlaying() || YouTubePlayerManager.getCurrentTime() < end) return;
+        YouTubePlayerManager.pause();
+        cuedKey = null;
+        cueCurrent();
     }
 
     function stopPlayer() {
@@ -914,4 +930,5 @@
         if (!busy && !loggedOut) refreshState();
         retryPlayer();
     }, POLL_MS);
+    setInterval(stopAtClipEnd, CLIP_CHECK_MS);
 })();

@@ -5,6 +5,7 @@
  * player.seq 가 바뀌면 cmd(PLAY·PAUSE·RESTART)를 한 번 실행한다. 콘솔(party-console.js)의 "이 창" 재생과 같은 규칙:
  * - 창을 열기 전·[플레이어 시작] 전에 온 명령은 실행하지 않는다(열자마자 노래가 나오지 않게).
  * - 문제가 바뀌면(영상·시작초·라운드) 시작 위치로 다시 걸고, 정답 공개로 넘어가도 이어 듣는다.
+ * - 길이를 적은 문제는 정답 공개 전까지 그 길이에서 멈추고 처음 위치로 돌아간다(노래 제외).
  * - 문제가 내려가거나 소리 없는 문제면 멈춘다.
  * 자동 재생 정책 때문에 [플레이어 시작] 클릭 한 번이 필요하다.
  */
@@ -12,6 +13,7 @@
     'use strict';
 
     const POLL_MS = 1000;
+    const CLIP_CHECK_MS = 50;
     const CATEGORY_LABEL = {
         SONG: '노래', SCREEN: '드라마·영화', ANIME: '애니', GAME: '게임',
         PERSON: '인물', QUIZ: '초성·이모지', SOUND: '시그널·CM'
@@ -73,6 +75,16 @@
         cuedKey = key;
         $('ppWarn').hidden = true;
         YouTubePlayerManager.loadVideo(item.videoId, item.startTime || 0);
+    }
+
+    function stopAtClipEnd() {
+        const item = ready ? audioItem() : null;
+        if (!item || !cuedKey || state.phase === 'REVEAL' || !item.duration || item.category === 'SONG') return;
+        if (!YouTubePlayerManager.isPlaying()
+            || YouTubePlayerManager.getCurrentTime() < (item.startTime || 0) + item.duration) return;
+        YouTubePlayerManager.pause();
+        cuedKey = null;
+        syncItem();
     }
 
     function follow() {
@@ -156,4 +168,5 @@
     $('ppStartBtn').addEventListener('click', start);
     poll();
     setInterval(poll, POLL_MS);
+    setInterval(stopAtClipEnd, CLIP_CHECK_MS);
 })();

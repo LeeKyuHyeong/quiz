@@ -2,8 +2,8 @@
  * 스피드퀴즈 보드(TV) — /admin/party/speed/board
  *
  * 1초마다 GET /admin/party/speed/state 를 읽고 버전과 무관하게 매번 다시 그린다
- * (시간이 흐르면 조작 없이도 phase·remainingSeconds·word 가 바뀐다). 타이머는 서버의 remainingSeconds 로만.
- * 제시어는 "보드 표시" 설정일 때만 서버가 싣는다 — 맞히는 사람은 TV 에 등을 돌린다.
+ * (시간이 흐르면 조작 없이도 phase·remainingSeconds 가 바뀐다). 타이머는 서버의 remainingSeconds 로만.
+ * 지금 제시어는 서버가 보내지 않는다 — 맞히는 사람들이 TV 를 본다.
  * 시작 전에는 먼저 할 팀 → 주제, 첫 팀이 끝난 뒤에는 남은 팀이 주제를 고른다(POST /admin/party/speed/board/pick) — 시작은 콘솔에서.
  * 주제별 남은 수(/topics)는 DB 를 읽으므로 폴링하지 않고 버전이 바뀐 고르기 화면에서만 받는다.
  * 팀 이름은 본게임 상태(/admin/party/state)에서 — 열 때와 10초마다. 연결 끊김은 구석에 작게. 전부 textContent.
@@ -16,7 +16,6 @@
     const REQUEST_TIMEOUT_MS = 5000;
     const CURSOR_HIDE_MS = 3000;
     const NAMES_MS = 10000;
-    const MODE_LABEL = { TALK: '말로 설명', BODY: '몸으로 설명' };
 
     let names = { A: '남팀', B: '여팀' };
     let loggedOut = false;
@@ -91,10 +90,10 @@
         $('sbRun').hidden = !showRun;
         $('sbResult').hidden = phase !== 'RESULT';
         $('sbScore').hidden = !showRun;
+        $('sbToParty').hidden = phase === 'RUN'; // 진행 중에 잘못 눌러 화면이 넘어가지 않게
 
-        $('sbCat').textContent = showRun
-            ? '스피드퀴즈 · ' + name(team) + ' · ' + (state.wordTopic ? state.wordTopic + ' · ' : '') + (MODE_LABEL[state.mode] || '')
-            : phase === 'RESULT' ? '스피드퀴즈 결과' : '스피드퀴즈';
+        // 왼쪽 위에는 유형만 — 팀은 오른쪽 정답 칸의 색으로 보인다
+        $('sbCat').textContent = state.wordTopic || '';
 
         if (choosing) renderChoose(state);
 
@@ -104,12 +103,12 @@
             $('sbTime').textContent = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
             $('sbTime').classList.toggle('warn', phase === 'OVER' || remaining <= 10);
             const word = $('sbWord');
-            // "콘솔에만" 이면 지금 제시어 대신 방금 맞히거나 패스한 제시어를 보여 준다(지나간 것이라 봐도 된다)
-            const showLast = phase === 'RUN' && !state.countdown && !state.word && !!state.lastWord;
-            word.classList.toggle('muted', phase === 'OVER' || (!state.word && !state.countdown && !showLast));
+            // 방금 맞히거나 패스한 제시어를 보여 준다(지나간 것이라 봐도 된다)
+            const showLast = phase === 'RUN' && !state.countdown && !!state.lastWord;
+            word.classList.toggle('muted', phase === 'OVER' || (!state.countdown && !showLast));
             word.classList.toggle('passed', showLast && !state.lastCorrect);
             word.textContent = phase === 'OVER' ? '끝!' : state.countdown ? '준비 ' + state.countdown
-                : state.word || (showLast ? state.lastWord : '제시어는 출제자만');
+                : showLast ? state.lastWord : '제시어는 출제자만';
             const last = $('sbLast');
             last.hidden = !showLast && !(phase === 'OVER' && state.lastWord);
             last.classList.toggle('passed', !state.lastCorrect);
@@ -130,10 +129,6 @@
         } else {
             revealed = false;
         }
-
-        $('sbFooter').textContent = showRun
-            ? (state.word ? '맞히는 사람은 TV 에 등 돌리기' : '')
-            : '';
     }
 
     // 선택권은 MC 가 발표할 때 결과 화면을 눌러 연다
@@ -178,11 +173,12 @@
             const option = document.createElement('button');
             option.type = 'button';
             option.className = 'pb-option';
-            option.disabled = count === 0;
+            const locked = current.lockedTopics.includes(topic); // 앞 팀이 한 주제
+            option.disabled = locked || count === 0;
             const label = document.createElement('span');
             label.textContent = topic;
             const left = document.createElement('b');
-            left.textContent = count;
+            left.textContent = locked ? '선택됨' : count;
             option.append(label, left);
             option.addEventListener('click', () => pick(topic));
             return option;

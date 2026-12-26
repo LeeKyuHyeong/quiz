@@ -111,7 +111,7 @@ class PartyGameServiceTest {
         song.setStartTime(30);
         song.setPlayDuration(10);
         song.setReleaseYear(year);
-        song.setIsPopular(false);
+        song.setIsPopular(true);
         return songRepository.save(song);
     }
 
@@ -532,7 +532,7 @@ class PartyGameServiceTest {
     }
 
     @Test
-    @DisplayName("[정상] 노래 정답 카드에 가수·연도와 정답 변형이 실린다 (비인기곡도 나온다)")
+    @DisplayName("[정상] 노래 정답 카드에 가수·연도와 정답 변형이 실린다")
     void songCard() {
         Song song = song("Dynamite", 2020);
         SongAnswer alias = new SongAnswer();
@@ -551,6 +551,20 @@ class PartyGameServiceTest {
         assertThat(service.boardView().item().subCategory()).isEqualTo("2020~2024");
         assertThat(service.boardView().item().presentation()).isEqualTo("AUDIO");
         assertThat(service.boardView().item().startTime()).isEqualTo(30);
+    }
+
+    @Test
+    @DisplayName("[예외] 비인기곡은 나오지 않고 남은 수에도 안 들어간다")
+    void skipsUnpopularSongs() {
+        Song unpopular = song("비인기곡", 2010);
+        unpopular.setIsPopular(false);
+        songRepository.save(unpopular);
+        assertThatThrownBy(() -> service.pickSong("전체")).isInstanceOf(PartyGameException.class);
+
+        song("인기곡", 2010);
+        assertThat(service.remaining().get(PartyGameService.SONG)).containsEntry("전체", 1);
+        service.pickSong("전체");
+        assertThat(service.consoleView().card().answer()).isEqualTo("인기곡");
     }
 
     @Test

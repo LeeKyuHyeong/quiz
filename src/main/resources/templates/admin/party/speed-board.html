@@ -6,7 +6,7 @@
 <link rel="stylesheet" th:href="@{/css/admin/party-speed.css}">
 <div class="party-board" id="partySpeedBoard" data-phase="WAIT">
     <header class="pb-hdr">
-        <div class="pb-cat" id="sbCat">스피드퀴즈</div>
+        <div class="pb-cat" id="sbCat"></div>
         <div class="pb-scores" id="sbScore" hidden>
             <div class="pb-team" id="sbScoreTeam">정답 <b id="sbScoreCorrect">0</b></div>
         </div>
@@ -25,7 +25,6 @@
                 <div class="pb-options" id="sbTopics"></div>
             </div>
             <button type="button" class="pb-back" id="sbBack" hidden>← 뒤로</button>
-            <button type="button" class="pb-fullscreen" id="sbFullscreen">전체화면</button>
         </section>
 
         <section class="sb-run pb-choose" id="sbRun" hidden>
@@ -46,13 +45,16 @@
                 <div class="pb-bt b" id="sbBigB"><span id="sbBigNameB">여팀</span><b id="sbBigCorrectB">0</b></div>
             </div>
             <div class="pb-final" id="sbFirstPick"></div>
-            <a class="pb-back" href="/admin/party/board">본게임 화면으로 →</a>
         </section>
     </main>
 
     <footer class="pb-ftr">
-        <span id="sbFooter"></span>
-        <span class="pb-conn" id="sbConn" hidden></span>
+        <span></span>
+        <div class="pb-tools">
+            <span class="pb-conn" id="sbConn" hidden></span>
+            <a class="pb-tool" id="sbToParty" href="/admin/party/board">파티 보드로 →</a>
+            <button type="button" class="pb-tool" id="sbFullscreen">전체화면</button>
+        </div>
     </footer>
 </div>
 

@@ -7,7 +7,7 @@
  * - 타이머는 서버의 remainingSeconds 로만 그린다. 화면 시계로 0 을 계산해 /finish 를 보내지 않는다(서버가 끝낸다).
  * - 조작은 POST /admin/party/speed/<동작> + version, 응답까지 잠금. 공통 fetch 래퍼가 {success:false} 를
  *   200 으로 바꾸므로 본문으로 판단하고, 실패하면 상태를 다시 받는다.
- * - 주제별 남은 수(/topics)는 DB 를 읽으므로 열 때와 조작 응답에서만 받는다.
+ * - 먼저 할 팀과 주제는 TV(보드)에서 고른다. 콘솔에는 고른 팀의 [시작] 하나만 나온다.
  * - 팀 이름은 본게임 상태(/admin/party/state)에 있다 — 열 때와 10초마다.
  * 제시어·로그는 전부 textContent.
  */
@@ -20,22 +20,18 @@
     const REQUEST_TIMEOUT_MS = 5000;
     const NOTICE_MS = 4000;
     const BASE = '/admin/party/speed/';
-    const MODE_LABEL = { TALK: '말로', BODY: '몸으로' };
     const PHASE_LABEL = { WAIT: '대기', RUN: '진행 중', OVER: '턴 끝', RESULT: '두 팀 결과' };
 
     let state = null;
-    let topics = null;
     let names = { A: '남팀', B: '여팀' };
     let busy = false;
     let loggedOut = false;
     let namesAt = 0;
     let noticeTimer = null;
-    let topicsKey = null;     // 지금 그려진 주제 칩
     let audio = null;
-    // 설정 초안 — 고치는 중이면 폴링이 덮어쓰지 않는다
+    // 고치는 중인 제한 시간 { A, B } — 있으면 폴링이 덮어쓰지 않는다
     let draft = null;
-    let dirty = false;
-    // 초안을 고치기 시작할 때의 서버 설정 — 그 사이 다른 창이 바꿨으면 낡은 초안으로 덮어쓰지 않는다
+    // 고치기 시작할 때의 서버 값 — 그 사이 다른 창이 바꿨으면 낡은 값으로 덮어쓰지 않는다
     let draftBase = null;
     let bigOpen = false;      // 출제자 화면(제시어만 크게)
 
@@ -71,14 +67,6 @@
         if (!data || data.success === false) return;
         if (state && data.board.version < state.board.version) return; // 늦게 도착한 옛 응답
         setState(data);
-        if (!topics) loadTopics();
-    }
-
-    async function loadTopics() {
-        const data = await request('GET', BASE + 'topics');
-        if (!data || data.success === false) return;
-        topics = data;
-        renderSetup();
     }
 
     async function loadNames() {
@@ -100,8 +88,6 @@
             if (data.success) {
                 hideNotice();
                 setState(data.state, action === 'cancel');
-                if (data.topics) topics = data.topics;
-                renderSetup();
                 return true;
             }
             showNotice(data.stale
@@ -114,12 +100,12 @@
         }
     }
 
-    /** 턴이 끝나는 순간 소리를 낸다 — 맞히는 사람은 TV 를 등지고 있어 끝난 줄 모른다. */
+    /** 턴이 끝나는 순간 소리를 낸다 — 설명하느라 화면을 안 보는 사람도 끝난 줄 알게. */
     function setState(next, cancelled) {
         const wasRunning = !!state && state.board.phase === 'RUN';
         const running = next.board.phase === 'RUN';
-        // "콘솔에만" 이면 출제자가 노트북을 보므로 턴이 시작되면 크게 연다. 턴이 끝나면 닫아 결과·버튼을 보인다
-        if (!wasRunning && running && !next.setup.wordOnBoard) bigOpen = true;
+        // 출제자가 노트북을 보므로 턴이 시작되면 크게 연다. 턴이 끝나면 닫아 다음 할 일을 보인다
+        if (!wasRunning && running) bigOpen = true;
         if (!running) bigOpen = false;
         state = next;
         render();
@@ -150,60 +136,66 @@
 
         renderTurn(board, phase);
         renderResult(board, phase);
-        if (!dirty) draft = draftFrom(state.setup);
-        renderSetup();
+        renderLimits(phase);
+        renderFixes(board, phase);
         setBusy(busy);
     }
 
     function renderTurn(board, phase) {
         const running = phase === 'RUN';
-        const turnTeam = board.turnTeam;
+        const picked = !running && board.pickedTopic ? board.pickedTeam : null; // 다음에 시작할 팀
         $('spTurnCard').hidden = phase === 'RESULT';
 
-        const tv = state.setup.wordOnBoard ? 'TV 에 제시어 보임' : 'TV 에 제시어 숨김';
-        $('spTurnTitle').textContent = phase === 'WAIT' ? (board.pickedTeam ? name(board.pickedTeam) + ' 차례 · ' : '턴 — 시작할 팀을 고르세요 · ') + topicLabel() + ' · ' + tv
-            : running ? name(turnTeam) + ' 진행 중 · ' + (board.wordTopic ? board.wordTopic + ' · ' : '') + MODE_LABEL[board.mode] + ' 설명 · ' + tv
-                : phase === 'OVER' ? name(turnTeam) + ' 턴 끝 · 다음 ' + topicLabel() : '턴';
+        const done = board.results[board.turnTeam];
+        if (running) {
+            step(name(board.turnTeam) + ' · ' + board.wordTopic, '단축키: → 정답 · ↓ 패스');
+        } else if (picked) {
+            step(name(picked) + ' · ' + board.pickedTopic, '출제자가 준비되면 시작을 누르세요. 3초 뒤 제시어가 크게 뜹니다.');
+        } else if (phase === 'OVER') {
+            step(name(board.turnTeam) + ' 끝! 정답 ' + done.correct + ' · 패스 ' + done.pass,
+                '다음은 ' + name(board.turnTeam === 'A' ? 'B' : 'A') + ' — TV 화면에서 유형을 고르세요.');
+        } else {
+            step('TV 화면에서 팀과 유형을 고르세요', '고르면 여기에 시작 버튼이 나옵니다.');
+        }
 
-        ['A', 'B'].forEach((team) => {
-            const button = $('spStart' + team);
-            const done = board.results[team].done;
-            button.textContent = done ? name(team) + ' 끝남' : '▶ ' + name(team) + ' 시작 (' + board.limits[team] + '초)';
-            // 보드에서 고른 주제는 고른 팀만 시작한다(서버도 거부한다)
-            setEnabled(button, !running && !done && state.setup.topics.length > 0
-                && (!state.topicTeam || state.topicTeam === team));
-        });
-        root.querySelectorAll('[data-cancel]').forEach((button) => {
-            button.textContent = '↶ ' + name(turnTeam) + ' 턴 취소·다시';
-        });
-        $('spStartRow').hidden = running;
+        $('spStartRow').hidden = !picked;
+        if (picked) {
+            const start = $('spStart');
+            start.dataset.team = picked;
+            start.classList.toggle('team-a', picked === 'A');
+            start.classList.toggle('team-b', picked === 'B');
+            start.textContent = '▶ ' + name(picked) + ' 시작 (' + limits()[picked] + '초)';
+        }
 
-        const showRun = running || phase === 'OVER';
-        $('spRun').hidden = !showRun;
+        $('spRun').hidden = !running;
         $('spBig').hidden = !(bigOpen && running);
-        if (!showRun) return;
+        if (!running) return;
 
         const remaining = board.remainingSeconds || 0;
         $('spTimer').textContent = formatSeconds(remaining);
         $('spTimer').classList.toggle('warn', remaining <= 10);
-        $('spWord').textContent = board.countdown ? '준비 ' + board.countdown : running ? (state.word || '—') : '턴 끝';
-        $('spWord').classList.toggle('over', !running);
-        $('spOverLine').hidden = running;
-
-        setEnabled($('spCorrect'), running && !board.countdown);
-        setEnabled($('spPass'), running && !board.countdown);
-        setEnabled($('spUndo'), state.canUndo);
-        setEnabled($('spBigCorrect'), running && !board.countdown);
-        setEnabled($('spBigPass'), running && !board.countdown);
+        $('spWord').textContent = board.countdown ? '준비 ' + board.countdown : (state.word || '—');
+        ['spCorrect', 'spPass', 'spBigCorrect', 'spBigPass'].forEach((id) => setEnabled($(id), !board.countdown));
         setEnabled($('spBigUndo'), state.canUndo);
-        $('spBigOpen').hidden = !running;
-        setEnabled($('spFinish'), running);
 
-        const result = board.results[turnTeam];
+        const result = board.results[board.turnTeam];
         renderBig(board, running, remaining, result);
         $('spCountCorrect').textContent = result.correct;
         $('spCountPass').textContent = result.pass;
-        $('spCountTotal').textContent = result.correct + result.pass;
+    }
+
+    function step(title, sub) {
+        $('spStep').textContent = title;
+        $('spStepSub').textContent = sub;
+    }
+
+    /** 접어 둔 "잘못 눌렀을 때" — 지금 쓸 수 있는 것만 보인다. */
+    function renderFixes(board, phase) {
+        $('spUndoRow').hidden = !state.canUndo;
+        $('spFinishRow').hidden = phase !== 'RUN';
+        $('spCancelRow').hidden = !board.turnTeam;
+        $('spCancel').textContent = '↶ ' + name(board.turnTeam) + ' 턴 취소·다시';
+        $('spRematchRow').hidden = phase !== 'RESULT';
 
         const list = $('spLog');
         list.replaceChildren();
@@ -218,7 +210,7 @@
     function renderBig(board, running, remaining, result) {
         $('spBig').hidden = !(bigOpen && running);
         if ($('spBig').hidden) return;
-        $('spBigInfo').textContent = name(board.turnTeam) + ' · ' + (board.wordTopic ? board.wordTopic + ' · ' : '') + MODE_LABEL[board.mode];
+        $('spBigInfo').textContent = name(board.turnTeam) + ' · ' + board.wordTopic;
         $('spBigTimer').textContent = formatSeconds(remaining);
         $('spBigTimer').classList.toggle('warn', remaining <= 10);
         const word = $('spBigWord');
@@ -230,7 +222,6 @@
     function renderResult(board, phase) {
         $('spResultCard').hidden = phase !== 'RESULT';
         if (phase !== 'RESULT') return;
-        setEnabled($('spResultUndo'), state.canUndo);
         ['A', 'B'].forEach((team) => {
             $('spResName' + team).textContent = name(team) + ' · ' + board.limits[team] + '초';
             $('spResCorrect' + team).textContent = board.results[team].correct;
@@ -238,115 +229,38 @@
         });
         $('spFirstPick').textContent = board.firstPick
             ? '첫 유형 선택권: ' + name(board.firstPick)
-            : '동점 — MC 재량(재대결 가능)';
+            : '동점 — 아래에서 재대결할 수 있습니다';
     }
 
-    /** 바뀐 것이 있을 때만 다시 만든다 — 누르는 사이에 버튼이 바뀌면 눌림이 사라진다. */
-    function renderTopics(locked) {
-        const entries = topics ? Object.entries(topics) : [];
-        const key = JSON.stringify([entries, [...draft.topics].sort(), locked]);
-        if (key === topicsKey) return;
-        topicsKey = key;
-        const box = $('spTopics');
-        box.replaceChildren();
-        entries.forEach(([topic, count]) => {
-            const on = draft.topics.has(topic);
-            const chip = document.createElement('button');
-            chip.type = 'button';
-            chip.className = 'pc-chip' + (on ? ' on' : '');
-            chip.textContent = topic + ' ' + count;
-            chip.disabled = locked || (count === 0 && !on);
-            chip.addEventListener('click', () => {
-                if (draft.topics.has(topic)) {
-                    draft.topics.delete(topic);
-                } else {
-                    draft.topics.add(topic);
-                }
-                draft.topicsChosen = true;
-                markDirty();
-            });
-            box.append(chip);
-        });
+    /** 화면에 보일 제한 시간 — 고치는 중이면 그 값. */
+    function limits() {
+        return draft || state.setup.limitSeconds;
     }
 
-    function renderSetup() {
-        if (!state || !draft) return;
-        const locked = state.board.phase === 'RUN';
-        $('spSetupLock').textContent = locked ? '(턴 진행 중엔 못 바꿈)' : '';
-
-        renderTopics(locked);
-
+    function renderLimits(phase) {
+        $('spLimitCard').hidden = phase === 'RUN' || phase === 'RESULT';
         ['A', 'B'].forEach((team) => {
             $('spLimitName' + team).textContent = name(team);
             const input = $('spLimit' + team);
-            if (document.activeElement !== input) input.value = draft.limits[team];
-            input.disabled = locked;
+            if (document.activeElement !== input) input.value = limits()[team];
         });
-        root.querySelectorAll('[data-mode]').forEach((chip) => {
-            chip.classList.toggle('on', chip.dataset.mode === draft.mode);
-            chip.disabled = locked;
-        });
-        root.querySelectorAll('[data-board]').forEach((chip) => {
-            chip.classList.toggle('on', chip.dataset.board === String(draft.wordOnBoard));
-            chip.disabled = locked;
-        });
-        $('spSave').disabled = locked || busy;
-        $('spDirty').textContent = dirty ? '저장 안 됨' : '';
-    }
-
-    function topicLabel() {
-        const chosen = state.setup.topics.join(', ');
-        if (!chosen || (!state.board.pickedTopic && state.topicTeam)) return '주제를 먼저 고르세요 (TV 에서)';
-        return state.board.pickedTopic ? '주제: ' + chosen : '주제: ' + chosen + ' (설정에서 고른 그대로)';
-    }
-
-    function draftFrom(setup) {
-        return {
-            topics: new Set(setup.topics || []),
-            topicsChosen: false, // 주제 칩을 눌렀다 — 같은 주제여도 다시 고른 것으로 저장한다
-            limits: { A: setup.limitSeconds.A, B: setup.limitSeconds.B },
-            mode: setup.mode,
-            wordOnBoard: setup.wordOnBoard
-        };
-    }
-
-    /** 설정 비교용. 주제 순서는 재시작 뒤 바뀔 수 있어 정렬한다. */
-    function setupKey(setup) {
-        return JSON.stringify(Object.assign({}, setup, { topics: draft && draft.topicsChosen ? [...(setup.topics || [])].sort() : null }));
-    }
-
-    function markDirty() {
-        if (!dirty) draftBase = state.setup;
-        dirty = true;
-        renderSetup();
+        $('spSave').hidden = !draft;
     }
 
     /** @returns 저장됐거나 바꾼 것이 없으면 true */
-    async function saveSetup() {
-        if (!dirty) {
-            showNotice('바꾼 설정이 없습니다');
-            return true;
-        }
-        if (setupKey(state.setup) !== setupKey(draftBase)) {
-            dirty = false;
-            draft = draftFrom(state.setup);
-            renderSetup();
-            showNotice('다른 창에서 설정이 바뀌었습니다 — 바뀐 설정을 확인하고 다시 고르세요');
+    async function saveLimits() {
+        if (!draft) return true;
+        const now = state.setup.limitSeconds;
+        if (now.A !== draftBase.A || now.B !== draftBase.B) {
+            draft = null;
+            render();
+            showNotice('다른 창에서 제한 시간이 바뀌었습니다 — 확인하고 다시 고치세요');
             return false;
         }
-        const body = new URLSearchParams();
-        // 주제를 안 건드렸으면 지금 주제 그대로 — 그 사이 TV 에서 고른 주제를 지우지 않는다
-        (draft.topicsChosen ? [...draft.topics] : state.setup.topics).forEach((topic) => body.append('topic', topic));
-        body.set('topicsChosen', String(draft.topicsChosen));
-        body.set('limitA', $('spLimitA').value);
-        body.set('limitB', $('spLimitB').value);
-        body.set('mode', draft.mode);
-        body.set('wordOnBoard', String(draft.wordOnBoard));
-        if (await act('setup', body)) {
-            dirty = false;
-            draft = draftFrom(state.setup);
-            renderSetup();
-            showNotice('설정을 저장했습니다');
+        if (await act('setup', { limitA: draft.A, limitB: draft.B })) {
+            draft = null;
+            render();
+            showNotice('제한 시간을 저장했습니다');
             return true;
         }
         return false;
@@ -372,7 +286,7 @@
         root.querySelectorAll('[data-act]').forEach((button) => {
             button.disabled = busy || loggedOut || button.dataset.off === '1';
         });
-        if (state) $('spSave').disabled = busy || state.board.phase === 'RUN';
+        $('spSave').disabled = busy || loggedOut;
     }
 
     function showNotice(message) {
@@ -411,41 +325,26 @@
         const button = event.target.closest('[data-act]');
         if (!button || button.disabled) return;
         if (button.dataset.confirm && !window.confirm(button.dataset.confirm)) return;
-        // 서버는 저장된 설정으로 턴을 돌린다 — 저장 안 한 "콘솔에만" 으로 시작하면 제시어가 TV 에 뜬다
-        if (button.dataset.act === 'start' && dirty) {
-            if (!window.confirm('저장 안 된 설정이 있습니다. 저장하고 시작할까요?\n(취소하면 시작하지 않습니다)')) return;
-            if (!(await saveSetup())) return;
-        }
+        // 화면에 보이는 시간으로 시작한다 — 고치고 저장을 안 눌렀으면 먼저 저장한다
+        if (button.dataset.act === 'start' && !(await saveLimits())) return;
         const params = {};
         if (button.dataset.team) params.team = button.dataset.team;
-        act(button.dataset.act, params).then((applied) => {
-            if (applied && button.dataset.act === 'reset') {
-                dirty = false;
-                draft = draftFrom(state.setup);
-                renderSetup();
-                loadTopics();
-            }
-        });
-    });
-    root.querySelectorAll('[data-mode]').forEach((chip) => {
-        chip.addEventListener('click', () => {
-            draft.mode = chip.dataset.mode;
-            markDirty();
-        });
-    });
-    root.querySelectorAll('[data-board]').forEach((chip) => {
-        chip.addEventListener('click', () => {
-            draft.wordOnBoard = chip.dataset.board === 'true';
-            markDirty();
-        });
+        if (await act(button.dataset.act, params) && button.dataset.act === 'reset') {
+            draft = null;
+            render();
+        }
     });
     ['A', 'B'].forEach((team) => {
         $('spLimit' + team).addEventListener('input', () => {
-            draft.limits[team] = $('spLimit' + team).value;
-            markDirty();
+            if (!draft) {
+                draftBase = state.setup.limitSeconds;
+                draft = Object.assign({}, draftBase);
+            }
+            draft[team] = $('spLimit' + team).value;
+            render();
         });
     });
-    $('spSave').addEventListener('click', saveSetup);
+    $('spSave').addEventListener('click', saveLimits);
     $('spBigOpen').addEventListener('click', () => {
         bigOpen = true;
         render();

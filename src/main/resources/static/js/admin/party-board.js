@@ -125,12 +125,12 @@
         $('pbFooter').textContent = footerOf(state);
     }
 
-    /** 양옆 명단. 평소엔 입력한 순서, 점수판·종료 화면에서는 탈출한 순서로 정렬한다. 명단이 없으면 옆 칸도 없다. */
+    /** 명단. 평소엔 머리줄의 점(찬 점 = 남은 사람), 점수판·종료 화면에서만 양옆에 이름을 탈출한 순서로 보인다. */
     function renderRosters(state) {
         const teams = ['A', 'B'];
         const hasRoster = teams.some((team) => state.rosters[team].length > 0);
-        root.classList.toggle('has-roster', hasRoster && state.phase !== 'GIFT');
         const sorted = state.phase === 'SCORES' || state.phase === 'END';
+        root.classList.toggle('has-roster', hasRoster && sorted);
         const escapes = new Set();
         teams.forEach((team) => {
             const members = state.rosters[team].slice();
@@ -154,6 +154,11 @@
             const left = members.filter((member) => member.order === null).length;
             $('pbLeft' + team).textContent = members.length === 0 ? ''
                 : left === 0 ? '전원 탈출!' : '남은 ' + left + '명';
+            const justOut = !!seenEscapes && members.some((member) =>
+                member.order !== null && !seenEscapes.has(team + ':' + member.name));
+            $('pbDots' + team).hidden = members.length === 0 || sorted || state.phase === 'GIFT';
+            $('pbDots' + team).replaceChildren(...members.map((member, index) =>
+                el('i', index < left ? '' : 'out' + (justOut && index === left ? ' new' : ''))));
         });
         seenEscapes = escapes;
     }
@@ -248,21 +253,7 @@
                 openCategory = category;
                 renderWait();
             });
-            const head = el('span', 'pb-type-head');
-            head.append(el('span', '', CATEGORY_LABEL[category]), el('b', '', formatCount(total)));
-            // 상세 유형과 남은 수
-            const body = el('span', 'pb-type-body');
-            const subs = subNames(category);
-            if (subs.length > 0) {
-                const list = el('span', 'pb-type-subs');
-                subs.forEach((name) => {
-                    const chip = el('span', countOf(category, name) === 0 ? 'empty' : '', name + ' ');
-                    chip.append(el('b', '', formatCount(countOf(category, name))));
-                    list.append(chip);
-                });
-                body.append(list);
-            }
-            card.append(head, body);
+            card.append(el('span', '', CATEGORY_LABEL[category]), el('b', '', formatCount(total)));
             return card;
         }));
     }

@@ -30,7 +30,7 @@ public class PartySpeedState implements PartyVersioned {
     private Set<Long> usedItemIds = new HashSet<>();
     /** 다음 턴에 쓸 주제를 골랐는가(보드 표시용). 턴을 시작하면 풀린다. */
     private boolean topicPicked;
-    /** 지금 주제를 보드에서 고른 팀 — 그 팀만 시작할 수 있다. 콘솔 설정에서 고른 주제는 null 이고 두 팀이 함께 쓴다. */
+    /** 지금 주제를 보드에서 고른 팀 — 그 팀만 시작할 수 있다. */
     private PartyTeam pickedTeam;
 
     /** 진행 중이거나 막 끝난 턴. 턴을 시작한 적이 없으면 null. */
@@ -57,9 +57,6 @@ public class PartySpeedState implements PartyVersioned {
         /** 고른 주제들. 비어 있으면 아직 안 고른 것 — 턴을 시작할 수 없다. */
         private Set<String> topics = new LinkedHashSet<>();
         private Map<PartyTeam, Integer> limitSeconds = defaultLimits();
-        private PartySpeedMode mode = PartySpeedMode.TALK;
-        /** false 면 제시어를 콘솔에만 보인다. */
-        private boolean wordOnBoard = true;
 
         private static Map<PartyTeam, Integer> defaultLimits() {
             Map<PartyTeam, Integer> limits = new EnumMap<>(PartyTeam.class);
@@ -80,6 +77,8 @@ public class PartySpeedState implements PartyVersioned {
         private boolean done;
         /** 이 팀의 턴을 시작할 때 정해진 제한 시간. 시작 전이면 null. */
         private Integer limitSeconds;
+        /** 이 팀이 한 주제 — 상대 팀은 고를 수 없다. 턴을 시작할 때 정해지고, 상대가 고를 다른 주제가 없으면 비어 있다. */
+        private Set<String> lockedTopics = new LinkedHashSet<>();
     }
 
     @Getter

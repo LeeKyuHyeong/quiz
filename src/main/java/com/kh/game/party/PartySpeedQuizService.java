@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -75,15 +76,8 @@ public class PartySpeedQuizService {
 
     // ---------- 설정 ----------
 
-    /** topics 가 비어 있으면 주제를 아직 안 고른 것이다(시간·표시 설정만 저장). */
-    public synchronized void configure(Collection<String> topics, int limitSecondsA, int limitSecondsB,
-                                       PartySpeedMode mode, boolean wordOnBoard) {
-        configure(topics, limitSecondsA, limitSecondsB, mode, wordOnBoard, false);
-    }
-
-    /** topicsChosen 이면 MC 가 주제를 다시 고른 것 — 같은 주제라도 보드에서 고른 팀에 묶인 것을 푼다(아무 팀이나 시작). */
-    public synchronized void configure(Collection<String> topics, int limitSecondsA, int limitSecondsB,
-                                       PartySpeedMode mode, boolean wordOnBoard, boolean topicsChosen) {
+    /** 팀별 제한 시간. 고른 주제는 그대로다. */
+    public synchronized void setLimits(int limitSecondsA, int limitSecondsB) {
         PartySpeedState state = holder.get();
         settle(state);
         if (isRunning(state)) {
@@ -92,23 +86,8 @@ public class PartySpeedQuizService {
         if (limitSecondsA <= 0 || limitSecondsB <= 0) {
             throw new PartyInputException("제한 시간은 1초 이상이어야 합니다");
         }
-        Set<String> chosen = topics == null ? new LinkedHashSet<>() : new LinkedHashSet<>(topics);
-        Set<String> known = words().stream().map(PartyItem::getSubCategory).collect(Collectors.toSet());
-        for (String topic : chosen) {
-            if (!known.contains(topic)) {
-                throw new PartyInputException("주제를 알 수 없습니다: '" + topic + "'");
-            }
-        }
-        PartySpeedState.Setup setup = state.getSetup();
-        if (topicsChosen || !chosen.equals(setup.getTopics())) {
-            state.setTopicPicked(!chosen.isEmpty());
-            state.setPickedTeam(null);
-        }
-        setup.setTopics(chosen);
-        setup.getLimitSeconds().put(PartyTeam.A, limitSecondsA);
-        setup.getLimitSeconds().put(PartyTeam.B, limitSecondsB);
-        setup.setMode(mode);
-        setup.setWordOnBoard(wordOnBoard);
+        state.getSetup().getLimitSeconds().put(PartyTeam.A, limitSecondsA);
+        state.getSetup().getLimitSeconds().put(PartyTeam.B, limitSecondsB);
         commit(state);
     }
 
@@ -129,6 +108,7 @@ public class PartySpeedQuizService {
         if (left == 0) {
             throw new PartyGameException("남은 제시어가 없습니다");
         }
+        requireNotLocked(state, team, Set.of(topic));
         state.getSetup().setTopics(new LinkedHashSet<>(Set.of(topic)));
         state.setTopicPicked(true);
         state.setPickedTeam(team);
@@ -146,18 +126,20 @@ public class PartySpeedQuizService {
         if (state.getResults().get(team).isDone()) {
             throw new PartyGameException("이미 턴을 마친 팀입니다. 다시 하려면 재대결을 누르세요");
         }
-        if (state.getSetup().getTopics().isEmpty()) {
-            throw new PartyGameException("주제를 먼저 고르세요");
+        if (state.getSetup().getTopics().isEmpty() || state.getPickedTeam() == null) {
+            throw new PartyGameException("TV 에서 주제를 먼저 고르세요");
         }
-        if (state.getPickedTeam() != null && state.getPickedTeam() != team) {
+        if (state.getPickedTeam() != team) {
             throw new PartyGameException("상대 팀이 고른 주제입니다 — 이 팀의 주제를 먼저 고르세요");
         }
+        requireNotLocked(state, team, state.getSetup().getTopics());
         PartySpeedState.Word word = draw(state);
         if (word == null) {
             throw new PartyGameException("고른 주제의 제시어를 다 썼습니다 — 다른 주제를 고르세요");
         }
         state.setTurn(new PartySpeedState.Turn(team, LocalDateTime.now(clock).plus(countdown), false));
         state.getResults().get(team).setLimitSeconds(state.getSetup().getLimitSeconds().get(team));
+        state.getResults().get(team).setLockedTopics(topicsToLock(state.getSetup().getTopics()));
         state.setCurrentWord(word);
         state.setTopicPicked(false);
         state.setLastAction(null);
@@ -296,10 +278,7 @@ public class PartySpeedQuizService {
             throw new PartyGameException("턴이 진행 중입니다");
         }
         state.setResults(PartySpeedState.emptyResults());
-        state.setTopicPicked(false);
-        if (state.getPickedTeam() != null) {
-            clearTopics(state);
-        }
+        clearTopics(state);
         state.setTurn(null);
         state.setCurrentWord(null);
         state.setLastAction(null);
@@ -335,18 +314,19 @@ public class PartySpeedQuizService {
         }
 
         String phase = turn == null ? "WAIT" : allDone ? "RESULT" : over ? "OVER" : "RUN";
-        String word = turn != null && !over && toStart == 0 && state.getSetup().isWordOnBoard() && state.getCurrentWord() != null
-                ? state.getCurrentWord().getText() : null;
+        // 팀 없이 고른 주제는 옛 저장 파일에만 있다 — 안 고른 것으로 본다
+        boolean picked = state.isTopicPicked() && state.getPickedTeam() != null;
         List<PartySpeedState.LastAction> log = state.getTurnLog();
         PartySpeedState.LastAction last = turn == null || log.isEmpty() ? null : log.get(log.size() - 1);
-        return new PartySpeedBoardView(state.getVersion(), phase, state.getSetup().getMode().name(),
+        return new PartySpeedBoardView(state.getVersion(), phase,
                 turn == null ? null : turn.getTeam().name(), limit, over ? Integer.valueOf(0) : remaining,
-                turn == null ? null : turn.getStartedAt(), toStart == 0 ? null : (int) toStart, word,
+                turn == null ? null : turn.getStartedAt(), toStart == 0 ? null : (int) toStart,
                 turn != null && !over && state.getCurrentWord() != null ? state.getCurrentWord().getTopic() : null, results,
                 allDone ? firstPick(state) : null, limits,
-                state.isTopicPicked() ? String.join(", ", state.getSetup().getTopics()) : null,
-                state.isTopicPicked() ? name(state.getPickedTeam()) : null,
-                last == null ? null : last.getWord().getText(), last == null ? null : last.isCorrect());
+                picked ? String.join(", ", state.getSetup().getTopics()) : null,
+                picked ? state.getPickedTeam().name() : null,
+                last == null ? null : last.getWord().getText(), last == null ? null : last.isCorrect(),
+                over && !allDone ? state.getResults().get(turn.getTeam()).getLockedTopics() : Set.of());
     }
 
     public synchronized PartySpeedConsoleView consoleView() {
@@ -358,7 +338,7 @@ public class PartySpeedQuizService {
                 .map(entry -> new PartySpeedConsoleView.LogEntry(entry.getWord().getText(), entry.isCorrect()))
                 .toList();
         return new PartySpeedConsoleView(board, word, state.getSetup(), state.getLastAction() != null,
-                name(state.getPickedTeam()), log, holder.isSaveFailed());
+                log, holder.isSaveFailed());
     }
 
     /** 주제 → 남은 제시어 수. 다 쓴 주제도 0 으로 남는다. */
@@ -376,12 +356,22 @@ public class PartySpeedQuizService {
 
     // ---------- 내부 ----------
 
-    private static String name(PartyTeam team) {
-        return team == null ? null : team.name();
-    }
-
     private List<PartyItem> words() {
         return partyItemRepository.findByCategoryAndUseYn(PartyCategory.SPEED, "Y");
+    }
+
+    /** 앞 팀이 한 주제는 다음 팀이 할 수 없다 — 같은 주제면 앞 팀 것을 보고 들은 만큼 유리하다. */
+    private void requireNotLocked(PartySpeedState state, PartyTeam team, Collection<String> topics) {
+        if (!Collections.disjoint(topics, state.getResults().get(team.other()).getLockedTopics())) {
+            throw new PartyGameException("상대 팀이 한 주제입니다 — 다른 주제를 고르세요");
+        }
+    }
+
+    /** 남은 제시어가 있는 다른 주제가 하나도 없으면 잠그지 않는다 — 다음 팀이 할 수 있는 것이 없어진다. */
+    private Set<String> topicsToLock(Set<String> played) {
+        boolean othersLeft = topics().entrySet().stream()
+                .anyMatch(entry -> entry.getValue() > 0 && !played.contains(entry.getKey()));
+        return othersLeft ? new LinkedHashSet<>(played) : new LinkedHashSet<>();
     }
 
     /** 턴을 시작한 팀은 시작할 때의 제한 시간, 아직이면 지금 설정. */

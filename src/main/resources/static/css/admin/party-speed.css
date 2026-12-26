@@ -9,6 +9,39 @@
     margin-top: 0;
 }
 
+/* 지금 할 일 한 줄 */
+.sp-step {
+    text-align: center;
+    font-size: 2rem;
+    font-weight: 800;
+    word-break: keep-all;
+}
+
+.sp-step-sub {
+    margin-top: 0.5rem;
+    text-align: center;
+    color: var(--text-secondary);
+    word-break: keep-all;
+}
+
+.sp-start {
+    padding: 1rem 2.5rem;
+    font-size: 1.5rem;
+    font-weight: 800;
+}
+
+.sp-fix {
+    margin-top: 0;
+}
+
+.sp-fix summary {
+    padding: 0.25rem 0;
+}
+
+.sp-fix .pc-btn {
+    min-width: 9rem;
+}
+
 .sp-center {
     justify-content: center;
 }
@@ -30,11 +63,6 @@
     font-weight: 800;
     margin: 0.5rem 0;
     word-break: keep-all;
-}
-
-.sp-word.over {
-    color: var(--text-muted);
-    font-size: 1.5rem;
 }
 
 .sp-counts {
@@ -82,6 +110,7 @@
 
 .sp-vs {
     display: grid;
+    margin-top: 1rem;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
     gap: 1rem;
@@ -112,23 +141,11 @@
     font-weight: 800;
 }
 
-.sp-field {
-    display: grid;
-    gap: 0.25rem;
-    margin-bottom: 0.75rem;
-}
-
-.sp-field .pc-row {
-    margin-top: 0;
-}
-
-.sp-label {
-    font-size: 0.85rem;
-    color: var(--text-secondary);
-}
-
 .sp-limits {
-    grid-template-columns: 1fr 1fr;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.75rem;
 }
 
 .sp-limits label {
@@ -181,7 +198,7 @@
     color: var(--text-muted);
 }
 
-/* "콘솔에만" 일 때 방금 지나간 제시어의 정답·패스 표시 */
+/* 방금 지나간 제시어의 정답·패스 표시 */
 .sb-last {
     font-size: 3vw;
     font-weight: 700;
@@ -279,6 +296,10 @@
    스피드퀴즈 - 태블릿 (768px 이하)
    ======================================== */
 @media (max-width: 768px) {
+    .sp-step {
+        font-size: 1.5rem;
+    }
+
     .sp-timer {
         font-size: 3rem;
     }
@@ -328,8 +349,18 @@
         gap: 1.25rem;
     }
 
-    .sp-limits {
-        grid-template-columns: 1fr;
+    .sp-step {
+        font-size: 1.25rem;
+    }
+
+    .sp-start {
+        width: 100%;
+        padding: 1rem;
+        font-size: 1.25rem;
+    }
+
+    .sp-limits label {
+        flex: 1 1 100%;
     }
 
     .sb-count {

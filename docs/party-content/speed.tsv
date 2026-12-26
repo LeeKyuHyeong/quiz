@@ -3,239 +3,239 @@ SPEED	동물·캐릭터	TEXT	코끼리													하
 SPEED	동물·캐릭터	TEXT	기린													하		
 SPEED	동물·캐릭터	TEXT	펭귄													하		
 SPEED	동물·캐릭터	TEXT	캥거루													하		
-SPEED	동물·캐릭터	TEXT	카멜레온													중		[몸으로 어려움]
-SPEED	동물·캐릭터	TEXT	오징어													하		
-SPEED	동물·캐릭터	TEXT	두더지													중		
-SPEED	동물·캐릭터	TEXT	하마													하		
-SPEED	동물·캐릭터	TEXT	판다													하		
-SPEED	동물·캐릭터	TEXT	나무늘보													중		
-SPEED	동물·캐릭터	TEXT	사자													하		
-SPEED	동물·캐릭터	TEXT	호랑이													하		
 SPEED	동물·캐릭터	TEXT	토끼													하		
 SPEED	동물·캐릭터	TEXT	거북이													하		
 SPEED	동물·캐릭터	TEXT	원숭이													하		
 SPEED	동물·캐릭터	TEXT	고릴라													하		
 SPEED	동물·캐릭터	TEXT	악어													하		
 SPEED	동물·캐릭터	TEXT	개구리													하		
-SPEED	동물·캐릭터	TEXT	다람쥐													하		
-SPEED	동물·캐릭터	TEXT	낙타													하		
-SPEED	동물·캐릭터	TEXT	얼룩말													하		
-SPEED	동물·캐릭터	TEXT	코뿔소													중		
 SPEED	동물·캐릭터	TEXT	독수리													하		
-SPEED	동물·캐릭터	TEXT	부엉이													중		
-SPEED	동물·캐릭터	TEXT	문어													하		
 SPEED	동물·캐릭터	TEXT	상어													하		
-SPEED	동물·캐릭터	TEXT	고래													하		
-SPEED	동물·캐릭터	TEXT	달팽이													하		
 SPEED	동물·캐릭터	TEXT	나비													하		
 SPEED	동물·캐릭터	TEXT	닭													하		
-SPEED	음식·물건	TEXT	선풍기													하		
+SPEED	동물·캐릭터	TEXT	스파이더맨													하		
+SPEED	동물·캐릭터	TEXT	슈퍼맨													하		
+SPEED	동물·캐릭터	TEXT	피노키오													하		
+SPEED	동물·캐릭터	TEXT	산타클로스													하		
+SPEED	동물·캐릭터	TEXT	드라큘라													하		
+SPEED	동물·캐릭터	TEXT	강아지	개												하		
+SPEED	동물·캐릭터	TEXT	고양이													하		
+SPEED	동물·캐릭터	TEXT	돼지													하		
+SPEED	동물·캐릭터	TEXT	오리													하		
+SPEED	동물·캐릭터	TEXT	뱀													하		
+SPEED	동물·캐릭터	TEXT	꽃게	게												하		
+SPEED	동물·캐릭터	TEXT	모기													하		
+SPEED	동물·캐릭터	TEXT	티라노사우루스	공룡,티라노												하		
+SPEED	동물·캐릭터	TEXT	좀비													하		
+SPEED	동물·캐릭터	TEXT	타잔													하		
+SPEED	동물·캐릭터	TEXT	강시													하		
+SPEED	동물·캐릭터	TEXT	오징어													중		
+SPEED	동물·캐릭터	TEXT	두더지													중		
+SPEED	동물·캐릭터	TEXT	나무늘보													중		
+SPEED	동물·캐릭터	TEXT	사자													중		
+SPEED	동물·캐릭터	TEXT	호랑이													중		
+SPEED	동물·캐릭터	TEXT	낙타													중		
+SPEED	동물·캐릭터	TEXT	부엉이													중		
+SPEED	동물·캐릭터	TEXT	문어													중		
+SPEED	동물·캐릭터	TEXT	고래													중		
+SPEED	동물·캐릭터	TEXT	달팽이													중		
+SPEED	동물·캐릭터	TEXT	배트맨													중		
+SPEED	동물·캐릭터	TEXT	아이언맨													중		
+SPEED	동물·캐릭터	TEXT	피카츄													중		
+SPEED	동물·캐릭터	TEXT	미키마우스													중		
+SPEED	동물·캐릭터	TEXT	톰과 제리													중		
+SPEED	동물·캐릭터	TEXT	인어공주													중		
+SPEED	동물·캐릭터	TEXT	백설공주													중		
+SPEED	동물·캐릭터	TEXT	신데렐라													중		
+SPEED	동물·캐릭터	TEXT	알라딘													중		
+SPEED	동물·캐릭터	TEXT	라푼젤													중		
+SPEED	동물·캐릭터	TEXT	호빵맨													중		
+SPEED	동물·캐릭터	TEXT	카멜레온													상		
+SPEED	동물·캐릭터	TEXT	얼룩말													상		
+SPEED	동물·캐릭터	TEXT	미니언즈													상		
+SPEED	동물·캐릭터	TEXT	슈렉													상		
+SPEED	동물·캐릭터	TEXT	스폰지밥													상		
+SPEED	동물·캐릭터	TEXT	헬로키티													상		
+SPEED	동물·캐릭터	TEXT	도널드 덕													상		
+SPEED	동물·캐릭터	TEXT	스누피													상		
+SPEED	동물·캐릭터	TEXT	피터팬													상		
+SPEED	음식·물건	TEXT	수박													하		
+SPEED	음식·물건	TEXT	바나나													하		
+SPEED	음식·물건	TEXT	햄버거													하		
+SPEED	음식·물건	TEXT	비빔밥													하		
+SPEED	음식·물건	TEXT	케이크													하		
 SPEED	음식·물건	TEXT	우산													하		
 SPEED	음식·물건	TEXT	청소기													하		
 SPEED	음식·물건	TEXT	헬멧													하		
 SPEED	음식·물건	TEXT	젓가락													하		
-SPEED	음식·물건	TEXT	돋보기													중		
-SPEED	음식·물건	TEXT	손톱깎이													중		
-SPEED	음식·물건	TEXT	텀블러													중		[몸으로 어려움]
-SPEED	음식·물건	TEXT	셀카봉													중		
-SPEED	음식·물건	TEXT	리모컨													하		
+SPEED	음식·물건	TEXT	손톱깎이													하		
+SPEED	음식·물건	TEXT	셀카봉													하		
 SPEED	음식·물건	TEXT	가위													하		
 SPEED	음식·물건	TEXT	칫솔													하		
-SPEED	음식·물건	TEXT	냉장고													하		[몸으로 어려움]
-SPEED	음식·물건	TEXT	세탁기													하		[몸으로 어려움]
-SPEED	음식·물건	TEXT	전자레인지													하		[몸으로 어려움]
 SPEED	음식·물건	TEXT	안경													하		
-SPEED	음식·물건	TEXT	시계													하		
-SPEED	음식·물건	TEXT	지갑													하		
-SPEED	음식·물건	TEXT	이어폰													하		
 SPEED	음식·물건	TEXT	베개													하		
-SPEED	음식·물건	TEXT	이불													하		[몸으로 어려움]
 SPEED	음식·물건	TEXT	거울													하		
 SPEED	음식·물건	TEXT	망치													하		
 SPEED	음식·물건	TEXT	사다리													하		
 SPEED	음식·물건	TEXT	빗자루													하		
 SPEED	음식·물건	TEXT	휴지													하		
 SPEED	음식·물건	TEXT	볼펜													하		
-SPEED	음식·물건	TEXT	지우개													하		
 SPEED	음식·물건	TEXT	자전거													하		
 SPEED	음식·물건	TEXT	마스크													하		
+SPEED	음식·물건	TEXT	이어폰													하		
+SPEED	음식·물건	TEXT	돋보기													하		
+SPEED	음식·물건	TEXT	리모컨													하		
+SPEED	음식·물건	TEXT	옥수수													하		
+SPEED	음식·물건	TEXT	아이스크림													하		
+SPEED	음식·물건	TEXT	카메라													하		
+SPEED	음식·물건	TEXT	풍선													하		
+SPEED	음식·물건	TEXT	치킨													중		
+SPEED	음식·물건	TEXT	냉면													중		
+SPEED	음식·물건	TEXT	김밥													중		
+SPEED	음식·물건	TEXT	라면													중		
+SPEED	음식·물건	TEXT	붕어빵													중		
+SPEED	음식·물건	TEXT	짜장면	자장면												중		
+SPEED	음식·물건	TEXT	피자													중		
+SPEED	음식·물건	TEXT	스파게티													중		
+SPEED	음식·물건	TEXT	초밥													중		
+SPEED	음식·물건	TEXT	만두													중		
+SPEED	음식·물건	TEXT	떡국													중		
+SPEED	음식·물건	TEXT	샌드위치													중		
+SPEED	음식·물건	TEXT	핫도그													중		
+SPEED	음식·물건	TEXT	삼겹살													중		
+SPEED	음식·물건	TEXT	선풍기													중		
+SPEED	음식·물건	TEXT	시계													중		
+SPEED	음식·물건	TEXT	지갑													중		
+SPEED	음식·물건	TEXT	지우개													중		
+SPEED	음식·물건	TEXT	냉장고													중		
+SPEED	음식·물건	TEXT	세탁기													중		
+SPEED	음식·물건	TEXT	이불													중		
+SPEED	음식·물건	TEXT	떡볶이													상		
+SPEED	음식·물건	TEXT	순대													상		
+SPEED	음식·물건	TEXT	불고기													상		
+SPEED	음식·물건	TEXT	우동													상		
+SPEED	음식·물건	TEXT	잡채													상		
+SPEED	음식·물건	TEXT	족발													상		
+SPEED	음식·물건	TEXT	딸기													상		
+SPEED	음식·물건	TEXT	텀블러													상		
+SPEED	음식·물건	TEXT	전자레인지													상		
 SPEED	직업·유명인	TEXT	소방관													하		
 SPEED	직업·유명인	TEXT	요리사													하		
-SPEED	직업·유명인	TEXT	승무원													중		
-SPEED	직업·유명인	TEXT	치과의사													중		
-SPEED	직업·유명인	TEXT	택배기사													하		
-SPEED	직업·유명인	TEXT	헤어디자이너	미용사												중		
-SPEED	직업·유명인	TEXT	프로게이머													중		[몸으로 어려움]
-SPEED	직업·유명인	TEXT	아나운서													중		[몸으로 어려움]
-SPEED	직업·유명인	TEXT	농부													하		
-SPEED	직업·유명인	TEXT	경찰													하		
+SPEED	직업·유명인	TEXT	치과의사													하		
+SPEED	직업·유명인	TEXT	헤어디자이너	미용사												하		
 SPEED	직업·유명인	TEXT	의사													하		
-SPEED	직업·유명인	TEXT	간호사													하		
-SPEED	직업·유명인	TEXT	선생님	교사												하		
 SPEED	직업·유명인	TEXT	화가													하		
-SPEED	직업·유명인	TEXT	변호사													하		
-SPEED	직업·유명인	TEXT	판사													하		
 SPEED	직업·유명인	TEXT	군인													하		
-SPEED	직업·유명인	TEXT	과학자													하		[몸으로 어려움]
-SPEED	직업·유명인	TEXT	우주비행사													하		
-SPEED	직업·유명인	TEXT	바리스타													하		
-SPEED	직업·유명인	TEXT	제빵사													하		
-SPEED	직업·유명인	TEXT	유튜버													하		[몸으로 어려움]
-SPEED	직업·유명인	TEXT	개그맨													하		
-SPEED	직업·유명인	TEXT	마술사													하		
-SPEED	직업·유명인	TEXT	수의사													하		
-SPEED	직업·유명인	TEXT	목수													하		
+SPEED	직업·유명인	TEXT	농부													하		
 SPEED	직업·유명인	TEXT	어부													하		
-SPEED	직업·유명인	TEXT	기자													하		
+SPEED	직업·유명인	TEXT	마술사													하		
 SPEED	직업·유명인	TEXT	모델													하		
-SPEED	직업·유명인	TEXT	건축가													중		[몸으로 어려움]
+SPEED	직업·유명인	TEXT	목수													하		
+SPEED	직업·유명인	TEXT	바리스타													하		
+SPEED	직업·유명인	TEXT	선생님	교사												하		
+SPEED	직업·유명인	TEXT	마이크 타이슨	타이슨												하		
+SPEED	직업·유명인	TEXT	우사인 볼트	볼트												하		
+SPEED	직업·유명인	TEXT	마이클 잭슨													하		
+SPEED	직업·유명인	TEXT	이소룡	브루스 리												하		
+SPEED	직업·유명인	TEXT	지휘자													하		
+SPEED	직업·유명인	TEXT	피아니스트													하		
+SPEED	직업·유명인	TEXT	드러머													하		
+SPEED	직업·유명인	TEXT	바이올리니스트													하		
+SPEED	직업·유명인	TEXT	발레리나													하		
+SPEED	직업·유명인	TEXT	사진작가	사진사,포토그래퍼												하		
+SPEED	직업·유명인	TEXT	DJ	디제이												하		
+SPEED	직업·유명인	TEXT	심판													하		
+SPEED	직업·유명인	TEXT	스님	승려												하		
+SPEED	직업·유명인	TEXT	치어리더													하		
+SPEED	직업·유명인	TEXT	래퍼													하		
+SPEED	직업·유명인	TEXT	해녀													하		
+SPEED	직업·유명인	TEXT	승무원													중		
+SPEED	직업·유명인	TEXT	택배기사													중		
+SPEED	직업·유명인	TEXT	경찰													중		
+SPEED	직업·유명인	TEXT	간호사													중		
+SPEED	직업·유명인	TEXT	판사													중		
+SPEED	직업·유명인	TEXT	우주비행사													중		
+SPEED	직업·유명인	TEXT	제빵사													중		
+SPEED	직업·유명인	TEXT	수의사													중		
+SPEED	직업·유명인	TEXT	기자													중		
+SPEED	직업·유명인	TEXT	아나운서													중		
+SPEED	직업·유명인	TEXT	프로게이머													중		
+SPEED	직업·유명인	TEXT	박찬호													중		
+SPEED	직업·유명인	TEXT	안정환													중		
+SPEED	직업·유명인	TEXT	추성훈													중		
+SPEED	직업·유명인	TEXT	김종국													중		
+SPEED	직업·유명인	TEXT	백종원													중		
+SPEED	직업·유명인	TEXT	박세리													중		
+SPEED	직업·유명인	TEXT	장미란													중		
+SPEED	직업·유명인	TEXT	유관순	유관순 열사												중		
+SPEED	직업·유명인	TEXT	해적													중		
+SPEED	직업·유명인	TEXT	찰리 채플린													중		
+SPEED	직업·유명인	TEXT	변호사													상		
+SPEED	직업·유명인	TEXT	과학자													상		
+SPEED	직업·유명인	TEXT	유튜버													상		
+SPEED	직업·유명인	TEXT	개그맨													상		
+SPEED	직업·유명인	TEXT	건축가													상		
+SPEED	직업·유명인	TEXT	박명수													상		
+SPEED	직업·유명인	TEXT	이영자													상		
+SPEED	직업·유명인	TEXT	이광수													상		
+SPEED	직업·유명인	TEXT	기안84													상		
 SPEED	동작·스포츠	TEXT	재채기													하		
-SPEED	동작·스포츠	TEXT	줄넘기													하		[임산부 출제자 제외 — 몸으로 모드]
-SPEED	동작·스포츠	TEXT	세수													하		
-SPEED	동작·스포츠	TEXT	팔굽혀펴기	푸시업												하		[임산부 출제자 제외 — 몸으로 모드]
 SPEED	동작·스포츠	TEXT	낚시													하		
-SPEED	동작·스포츠	TEXT	스키													중		
-SPEED	동작·스포츠	TEXT	양치질													하		
-SPEED	동작·스포츠	TEXT	헤드뱅잉													중		[임산부 출제자 제외 — 몸으로 모드]
-SPEED	동작·스포츠	TEXT	셀카													하		
+SPEED	동작·스포츠	TEXT	스키													하		
 SPEED	동작·스포츠	TEXT	하품													하		
-SPEED	동작·스포츠	TEXT	박수													하		
-SPEED	동작·스포츠	TEXT	윙크													하		
 SPEED	동작·스포츠	TEXT	하이파이브													하		
-SPEED	동작·스포츠	TEXT	악수													하		
 SPEED	동작·스포츠	TEXT	기지개													하		
-SPEED	동작·스포츠	TEXT	스쿼트													하		[임산부 출제자 제외 — 몸으로 모드]
-SPEED	동작·스포츠	TEXT	윗몸일으키기													하		[임산부 출제자 제외 — 몸으로 모드]
 SPEED	동작·스포츠	TEXT	설거지													하		
-SPEED	동작·스포츠	TEXT	빨래													하		
 SPEED	동작·스포츠	TEXT	샤워													하		
 SPEED	동작·스포츠	TEXT	면도													하		
 SPEED	동작·스포츠	TEXT	화장													하		
 SPEED	동작·스포츠	TEXT	코골이													하		
-SPEED	동작·스포츠	TEXT	딸꾹질													중		
 SPEED	동작·스포츠	TEXT	운전													하		
-SPEED	동작·스포츠	TEXT	다림질													중		
-SPEED	동작·스포츠	TEXT	머리감기													하		
-SPEED	동작·스포츠	TEXT	훌라후프													하		[임산부 출제자 제외 — 몸으로 모드]
-SPEED	동작·스포츠	TEXT	물구나무서기	물구나무												중		[임산부 출제자 제외 — 몸으로 모드]
+SPEED	동작·스포츠	TEXT	다림질													하		
 SPEED	동작·스포츠	TEXT	가위바위보													하		
-SPEED	음식·물건	TEXT	떡볶이													하		
-SPEED	음식·물건	TEXT	삼겹살													하		
-SPEED	음식·물건	TEXT	치킨													하		
-SPEED	음식·물건	TEXT	냉면													중		
-SPEED	음식·물건	TEXT	김밥													하		
-SPEED	음식·물건	TEXT	순대													중		
-SPEED	음식·물건	TEXT	라면													하		
-SPEED	음식·물건	TEXT	수박													하		
-SPEED	음식·물건	TEXT	붕어빵													중		
-SPEED	음식·물건	TEXT	짜장면	자장면												하		
-SPEED	음식·물건	TEXT	비빔밥													하		
-SPEED	음식·물건	TEXT	불고기													하		
-SPEED	음식·물건	TEXT	족발													하		
-SPEED	음식·물건	TEXT	피자													하		
-SPEED	음식·물건	TEXT	햄버거													하		
-SPEED	음식·물건	TEXT	스파게티													하		
-SPEED	음식·물건	TEXT	초밥													하		
-SPEED	음식·물건	TEXT	돈가스	돈까스												하		
-SPEED	음식·물건	TEXT	우동													하		
-SPEED	음식·물건	TEXT	만두													하		
-SPEED	음식·물건	TEXT	잡채													중		
-SPEED	음식·물건	TEXT	삼계탕													하		
-SPEED	음식·물건	TEXT	떡국													하		
-SPEED	음식·물건	TEXT	호떡													하		
-SPEED	음식·물건	TEXT	핫도그													하		
-SPEED	음식·물건	TEXT	샌드위치													하		
-SPEED	음식·물건	TEXT	케이크													하		
-SPEED	음식·물건	TEXT	바나나													하		
-SPEED	음식·물건	TEXT	딸기													하		
-SPEED	음식·물건	TEXT	감자튀김													하		
-SPEED	동물·캐릭터	TEXT	배트맨													하		
-SPEED	동물·캐릭터	TEXT	아이언맨													하		
-SPEED	동물·캐릭터	TEXT	펭수													하		
-SPEED	동물·캐릭터	TEXT	피카츄													하		
-SPEED	동물·캐릭터	TEXT	미니언즈													하		
-SPEED	동물·캐릭터	TEXT	슈렉													중		
-SPEED	동물·캐릭터	TEXT	스파이더맨													하		
-SPEED	동물·캐릭터	TEXT	스폰지밥													하		
-SPEED	동물·캐릭터	TEXT	헬로키티													하		
-SPEED	동물·캐릭터	TEXT	피노키오													하		
-SPEED	동물·캐릭터	TEXT	졸라맨													중		
-SPEED	동물·캐릭터	TEXT	마시마로													중		
-SPEED	동물·캐릭터	TEXT	미키마우스													하		
-SPEED	동물·캐릭터	TEXT	도널드 덕													하		
-SPEED	동물·캐릭터	TEXT	톰과 제리													하		
-SPEED	동물·캐릭터	TEXT	스누피													하		
-SPEED	동물·캐릭터	TEXT	인어공주													하		
-SPEED	동물·캐릭터	TEXT	백설공주													하		
-SPEED	동물·캐릭터	TEXT	신데렐라													하		
-SPEED	동물·캐릭터	TEXT	피터팬													하		
-SPEED	동물·캐릭터	TEXT	알라딘													하		
-SPEED	동물·캐릭터	TEXT	라푼젤													하		
-SPEED	동물·캐릭터	TEXT	조커													하		
-SPEED	동물·캐릭터	TEXT	원더우먼													하		
-SPEED	동물·캐릭터	TEXT	슈퍼맨													하		
-SPEED	동물·캐릭터	TEXT	무민													중		
-SPEED	동물·캐릭터	TEXT	호빵맨													하		
-SPEED	동물·캐릭터	TEXT	텔레토비													하		
-SPEED	동물·캐릭터	TEXT	산타클로스													하		
-SPEED	동물·캐릭터	TEXT	드라큘라													하		
-SPEED	직업·유명인	TEXT	박명수													하		
-SPEED	직업·유명인	TEXT	이경규													하		
-SPEED	직업·유명인	TEXT	박찬호													중		
-SPEED	직업·유명인	TEXT	신동엽													하		
-SPEED	직업·유명인	TEXT	김종국													하		
-SPEED	직업·유명인	TEXT	박나래													하		
-SPEED	직업·유명인	TEXT	송강호													중		
-SPEED	직업·유명인	TEXT	봉준호													중		
-SPEED	직업·유명인	TEXT	이승기													하		
-SPEED	직업·유명인	TEXT	장윤정													중		
-SPEED	직업·유명인	TEXT	백종원													하		
-SPEED	직업·유명인	TEXT	안정환													하		
-SPEED	직업·유명인	TEXT	이영자													하		
-SPEED	직업·유명인	TEXT	유해진													하		
-SPEED	직업·유명인	TEXT	안영미													중		
-SPEED	직업·유명인	TEXT	홍진경													하		
-SPEED	직업·유명인	TEXT	조용필													하		
-SPEED	직업·유명인	TEXT	나훈아													하		
-SPEED	직업·유명인	TEXT	추성훈													하		
-SPEED	직업·유명인	TEXT	지석진													중		
-SPEED	직업·유명인	TEXT	이광수													하		
-SPEED	직업·유명인	TEXT	하지원													하		
-SPEED	직업·유명인	TEXT	김혜수													하		
-SPEED	직업·유명인	TEXT	차승원													하		
-SPEED	직업·유명인	TEXT	정우성													하		
-SPEED	직업·유명인	TEXT	엄정화													하		
-SPEED	직업·유명인	TEXT	백지영													하		
-SPEED	직업·유명인	TEXT	윤종신													하		
-SPEED	직업·유명인	TEXT	박보영													하		
-SPEED	직업·유명인	TEXT	기안84													하		
 SPEED	동작·스포츠	TEXT	농구													하		
 SPEED	동작·스포츠	TEXT	야구													하		
 SPEED	동작·스포츠	TEXT	볼링													하		
 SPEED	동작·스포츠	TEXT	태권도													하		
 SPEED	동작·스포츠	TEXT	골프													하		
 SPEED	동작·스포츠	TEXT	수영													하		
-SPEED	동작·스포츠	TEXT	씨름													중		
-SPEED	동작·스포츠	TEXT	컬링													중		
-SPEED	동작·스포츠	TEXT	배드민턴													하		
-SPEED	동작·스포츠	TEXT	양궁													중		
+SPEED	동작·스포츠	TEXT	양궁													하		
 SPEED	동작·스포츠	TEXT	축구													하		
 SPEED	동작·스포츠	TEXT	탁구													하		
-SPEED	동작·스포츠	TEXT	테니스													하		
 SPEED	동작·스포츠	TEXT	배구													하		
 SPEED	동작·스포츠	TEXT	권투	복싱												하		
-SPEED	동작·스포츠	TEXT	유도													하		
-SPEED	동작·스포츠	TEXT	레슬링													하		
-SPEED	동작·스포츠	TEXT	펜싱													중		
 SPEED	동작·스포츠	TEXT	마라톤													하		
-SPEED	동작·스포츠	TEXT	높이뛰기													하		
-SPEED	동작·스포츠	TEXT	멀리뛰기													하		
 SPEED	동작·스포츠	TEXT	사격													하		
-SPEED	동작·스포츠	TEXT	역도													중		
-SPEED	동작·스포츠	TEXT	스케이트보드													하		
-SPEED	동작·스포츠	TEXT	서핑													하		
-SPEED	동작·스포츠	TEXT	아이스하키													하		
-SPEED	동작·스포츠	TEXT	피겨스케이팅													하		
+SPEED	동작·스포츠	TEXT	역도													하		
 SPEED	동작·스포츠	TEXT	당구													하		
-SPEED	동작·스포츠	TEXT	족구													중		
 SPEED	동작·스포츠	TEXT	줄다리기													하		
+SPEED	동작·스포츠	TEXT	딸꾹질													중		
+SPEED	동작·스포츠	TEXT	빨래													중		
+SPEED	동작·스포츠	TEXT	씨름													중		
+SPEED	동작·스포츠	TEXT	컬링													중		
+SPEED	동작·스포츠	TEXT	배드민턴													중		
+SPEED	동작·스포츠	TEXT	테니스													중		
+SPEED	동작·스포츠	TEXT	유도													중		
+SPEED	동작·스포츠	TEXT	레슬링													중		
+SPEED	동작·스포츠	TEXT	펜싱													중		
+SPEED	동작·스포츠	TEXT	높이뛰기													중		
+SPEED	동작·스포츠	TEXT	멀리뛰기													중		
+SPEED	동작·스포츠	TEXT	스케이트보드													중		
+SPEED	동작·스포츠	TEXT	서핑													중		
+SPEED	동작·스포츠	TEXT	아이스하키													중		
+SPEED	동작·스포츠	TEXT	피겨스케이팅													중		
+SPEED	동작·스포츠	TEXT	족구													중		
+SPEED	동작·스포츠	TEXT	등산													중		
+SPEED	동작·스포츠	TEXT	눈싸움													중		
+SPEED	동작·스포츠	TEXT	승마													중		
+SPEED	동작·스포츠	TEXT	번지점프													중		
+SPEED	동작·스포츠	TEXT	요가													중		
+SPEED	동작·스포츠	TEXT	봅슬레이													상		
+SPEED	동작·스포츠	TEXT	철인 3종 경기	트라이애슬론												상		
+SPEED	동작·스포츠	TEXT	럭비													상		
+SPEED	동작·스포츠	TEXT	핸드볼													상		
+SPEED	동작·스포츠	TEXT	김장													상		
+SPEED	동작·스포츠	TEXT	소개팅													상		
+SPEED	동작·스포츠	TEXT	잠꼬대													상		
+SPEED	동작·스포츠	TEXT	분리수거	재활용												상		
+SPEED	동작·스포츠	TEXT	이사													상		

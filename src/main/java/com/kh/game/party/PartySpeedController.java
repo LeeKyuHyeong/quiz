@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -38,12 +37,8 @@ public class PartySpeedController {
 
     @PostMapping("/setup")
     public Map<String, Object> setup(@RequestParam long version,
-                                     @RequestParam(required = false) List<String> topic,
-                                     @RequestParam int limitA, @RequestParam int limitB,
-                                     @RequestParam PartySpeedMode mode,
-                                     @RequestParam boolean wordOnBoard,
-                                     @RequestParam(defaultValue = "false") boolean topicsChosen) {
-        return act(version, () -> speedService.configure(topic, limitA, limitB, mode, wordOnBoard, topicsChosen));
+                                     @RequestParam int limitA, @RequestParam int limitB) {
+        return act(version, () -> speedService.setLimits(limitA, limitB));
     }
 
     /** 보드(TV)에서 주제를 고른다. 응답은 보드 상태 — 제시어가 없다. */
@@ -97,6 +92,6 @@ public class PartySpeedController {
 
     private Map<String, Object> act(long version, Runnable action) {
         PartySpeedConsoleView state = speedService.apply(version, action);
-        return Map.of("success", true, "state", state, "topics", speedService.topics());
+        return Map.of("success", true, "state", state);
     }
 }

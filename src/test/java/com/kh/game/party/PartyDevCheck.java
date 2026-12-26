@@ -223,8 +223,8 @@ class PartyDevCheck {
 
         // ---- 7. 스피드퀴즈 한 턴 ----
         act("/admin/party/speed/reset");
-        act("/admin/party/speed/setup", "topic", "동물", "limitA", "60", "limitB", "45", "mode", "TALK",
-                "wordOnBoard", "true");
+        act("/admin/party/speed/setup", "limitA", "60", "limitB", "45");
+        act("/admin/party/speed/board/pick", "team", "A", "topic", "동물");
         act("/admin/party/speed/start", "team", "A");
         act("/admin/party/speed/correct");
         act("/admin/party/speed/pass");

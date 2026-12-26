@@ -389,23 +389,6 @@ class PartyControllerTest {
                 .andExpect(jsonPath("$.state.board.practice").value(false));
     }
 
-    @Test
-    @DisplayName("[R-049] 스피드퀴즈 설정은 주제를 여러 개 받는다")
-    void speedSetupTakesSeveralTopics() throws Exception {
-        upload(row("SPEED", "동물", "TEXT", "코끼리"), row("SPEED", "직업", "TEXT", "소방관"),
-                row("SPEED", "물건", "TEXT", "우산"));
-
-        mockMvc.perform(speedAct("setup").param("topic", "동물", "직업").param("limitA", "60").param("limitB", "45")
-                        .param("mode", "TALK").param("wordOnBoard", "true"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.state.setup.topics", hasSize(2)))
-                .andExpect(jsonPath("$.state.board.limits.B").value(45));
-        mockMvc.perform(speedAct("setup").param("limitA", "60").param("limitB", "45")
-                        .param("mode", "TALK").param("wordOnBoard", "true"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.state.setup.topics", hasSize(0)));
-    }
-
     // ---------- 스피드퀴즈 ----------
 
     @Test
@@ -417,15 +400,15 @@ class PartyControllerTest {
         mockMvc.perform(get("/admin/party/speed/topics").with(admin()))
                 .andExpect(jsonPath("$['동물']").value(3)).andExpect(jsonPath("$['전체']").doesNotExist());
 
-        mockMvc.perform(speedAct("setup").param("topic", "동물").param("limitA", "60").param("limitB", "45")
-                        .param("mode", "BODY").param("wordOnBoard", "false"))
+        mockMvc.perform(speedAct("setup").param("limitA", "60").param("limitB", "45"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state.setup.limitSeconds.B").value(45));
+        mockMvc.perform(speedAct("board/pick").param("team", "A").param("topic", "동물")).andExpect(status().isOk());
         mockMvc.perform(speedAct("start").param("team", "A")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.state.board.phase").value("RUN"))
                 .andExpect(jsonPath("$.state.word").isNotEmpty())
-                .andExpect(jsonPath("$.state.board.word").doesNotExist())
-                .andExpect(jsonPath("$.topics['동물']").value(2));
+                .andExpect(jsonPath("$.state.board.word").doesNotExist());
+        mockMvc.perform(get("/admin/party/speed/topics").with(admin())).andExpect(jsonPath("$['동물']").value(2));
         mockMvc.perform(speedAct("correct")).andExpect(jsonPath("$.state.board.results.A.correct").value(1));
         mockMvc.perform(speedAct("pass")).andExpect(jsonPath("$.state.board.results.A.pass").value(1));
         mockMvc.perform(speedAct("undo")).andExpect(jsonPath("$.state.board.results.A.pass").value(0));
@@ -434,6 +417,20 @@ class PartyControllerTest {
                 .andExpect(jsonPath("$.board.phase").value("OVER"));
         mockMvc.perform(speedAct("rematch")).andExpect(jsonPath("$.state.board.phase").value("WAIT"));
         mockMvc.perform(speedAct("reset")).andExpect(jsonPath("$.state.setup.limitSeconds.B").value(90));
+    }
+
+    @Test
+    @DisplayName("[R-072] 전부 초기화한 그대로 시작해도 TV 응답에는 지금 제시어가 없다 — 콘솔에만 있다")
+    void tvNeverGetsCurrentWord() throws Exception {
+        upload(row("SPEED", "동물", "TEXT", "코끼리"), row("SPEED", "동물", "TEXT", "기린"));
+        mockMvc.perform(speedAct("reset")).andExpect(status().isOk());
+        mockMvc.perform(speedAct("board/pick").param("team", "A").param("topic", "동물")).andExpect(status().isOk());
+        mockMvc.perform(speedAct("start").param("team", "A")).andExpect(jsonPath("$.state.word").isNotEmpty());
+
+        mockMvc.perform(get("/admin/party/speed/state").with(admin()))
+                .andExpect(jsonPath("$.phase").value("RUN"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("코끼리"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("기린"))));
     }
 
     @Test
@@ -469,19 +466,9 @@ class PartyControllerTest {
 
         mockMvc.perform(speedAct("correct")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.stale").doesNotExist());
-        mockMvc.perform(speedAct("setup").param("limitA", "0").param("limitB", "90").param("mode", "TALK")
-                        .param("wordOnBoard", "true"))
+        mockMvc.perform(speedAct("setup").param("limitA", "0").param("limitB", "90"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message", containsString("제한 시간")));
-        mockMvc.perform(speedAct("setup").param("limitA", "90").param("limitB", "90").param("mode", "SING")
-                        .param("wordOnBoard", "true"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message", containsString("mode")));
-        // 표시 위치를 빼먹은 설정 요청이 제시어를 조용히 TV 로 되돌리지 않게, 빠지면 거부한다
-        mockMvc.perform(speedAct("setup").param("limitA", "90").param("limitB", "90").param("mode", "TALK"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message", containsString("wordOnBoard")));
-        assertThat(speedService.consoleView().setup().isWordOnBoard()).isTrue();
         mockMvc.perform(speedAct("start").param("team", "C")).andExpect(status().isBadRequest());
 
         mockMvc.perform(speedAct("start").param("team", "A")).andExpect(status().isConflict())

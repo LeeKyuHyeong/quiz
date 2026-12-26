@@ -4,13 +4,17 @@
 <body class="game-page party-board-page">
 <link rel="stylesheet" th:href="@{/css/admin/party-board.css}">
 <div class="party-board" id="partyBoard" data-phase="WAIT">
-    <header class="pb-hdr">
+    <header class="pb-hdr sides">
+        <div class="pb-head-team a">
+            <div class="pb-team a" id="pbTeamA"><span id="pbTeamNameA">남팀</span> <i class="pb-wins" id="pbWinsA" hidden></i> <b id="pbScoreA">0</b><small id="pbUnitA">점</small></div>
+            <div class="pb-dots" id="pbDotsA" hidden></div>
+        </div>
         <div class="pb-title">
             <span class="pb-practice" id="pbPractice" hidden>연습경기</span>
             <div class="pb-cat" id="pbCat">준비 중</div>
         </div>
-        <div class="pb-scores">
-            <div class="pb-team a" id="pbTeamA"><span id="pbTeamNameA">남팀</span> <i class="pb-wins" id="pbWinsA" hidden></i> <b id="pbScoreA">0</b><small id="pbUnitA">점</small></div>
+        <div class="pb-head-team b">
+            <div class="pb-dots" id="pbDotsB" hidden></div>
             <div class="pb-team b" id="pbTeamB"><span id="pbTeamNameB">여팀</span> <i class="pb-wins" id="pbWinsB" hidden></i> <b id="pbScoreB">0</b><small id="pbUnitB">점</small></div>
         </div>
     </header>
@@ -35,7 +39,10 @@
                 <div class="pb-options" id="pbOptions"></div>
                 <button type="button" class="pb-back" id="pbBack">← 뒤로</button>
             </div>
-            <button type="button" class="pb-fullscreen" id="pbFullscreen">전체화면</button>
+            <div class="pb-tools">
+                <a class="pb-tool" href="/admin/party/speed/board">스피드퀴즈 보드로 →</a>
+                <button type="button" class="pb-tool" id="pbFullscreen">전체화면</button>
+            </div>
         </section>
 
         <!-- 문제 -->

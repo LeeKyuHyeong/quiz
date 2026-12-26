@@ -93,13 +93,14 @@ class PartySpeedQuizServiceTest {
         }
     }
 
-    /** 턴을 시작한다. 주제가 중요하지 않은 테스트는 있는 주제를 모두 고른 것으로 한다. */
+    /** 주제가 중요하지 않은 테스트: 남은 제시어가 있는 첫 주제를 고르고 시작한다. */
     private void begin(PartyTeam team) {
-        PartySpeedState.Setup setup = service.consoleView().setup();
-        if (setup.getTopics().isEmpty()) {
-            service.configure(service.topics().keySet(), setup.getLimitSeconds().get(PartyTeam.A),
-                    setup.getLimitSeconds().get(PartyTeam.B), setup.getMode(), setup.isWordOnBoard());
-        }
+        begin(team, service.topics().entrySet().stream().filter(entry -> entry.getValue() > 0)
+                .map(java.util.Map.Entry::getKey).findFirst().orElseThrow());
+    }
+
+    private void begin(PartyTeam team, String topic) {
+        service.pickTopic(team, topic);
         service.start(team);
     }
 
@@ -110,14 +111,12 @@ class PartySpeedQuizServiceTest {
     // ---------- 설정 ----------
 
     @Test
-    @DisplayName("[정상] 기본 설정은 주제 없음·90초·90초·말로·보드 표시")
+    @DisplayName("[정상] 기본 설정은 주제 없음·90초·90초")
     void defaultSetup() {
         PartySpeedState.Setup setup = service.consoleView().setup();
 
         assertThat(setup.getTopics()).isEmpty();
         assertThat(setup.getLimitSeconds()).containsEntry(PartyTeam.A, 90).containsEntry(PartyTeam.B, 90);
-        assertThat(setup.getMode()).isEqualTo(PartySpeedMode.TALK);
-        assertThat(setup.isWordOnBoard()).isTrue();
         assertThat(service.boardView().phase()).isEqualTo("WAIT");
     }
 
@@ -170,55 +169,69 @@ class PartySpeedQuizServiceTest {
     }
 
     @Test
-    @DisplayName("[보드] 콘솔에서 주제를 바꿔 저장해도 고른 것으로 보이고, 시간만 바꾸면 아니다")
-    void consoleSetupShowsAsPicked() {
-        words("동물", "코끼리");
-        words("직업", "소방관");
-
-        service.configure(Set.of(), 60, 60, PartySpeedMode.TALK, true);
-        assertThat(service.boardView().pickedTopic()).isNull();
-        service.configure(new java.util.LinkedHashSet<>(java.util.List.of("동물", "직업")), 60, 60, PartySpeedMode.TALK, true);
-        assertThat(service.boardView().pickedTopic()).isEqualTo("동물, 직업");
-
-        service.rematch();
-        assertThat(service.boardView().pickedTopic()).isNull();
-    }
-
-    @Test
     @DisplayName("[정상] 주제와 팀별 제한 시간을 정하면 그 주제의 제시어만, 그 팀의 시간으로 돈다")
     void configures() {
         words("동물", "코끼리", "기린");
         words("직업", "소방관");
 
-        service.configure(Set.of("동물"), 60, 120, PartySpeedMode.BODY, true);
-        begin(PartyTeam.B);
+        service.setLimits(60, 120);
+        begin(PartyTeam.B, "동물");
 
         PartySpeedBoardView board = service.boardView();
         assertThat(board.phase()).isEqualTo("RUN");
         assertThat(board.turnTeam()).isEqualTo("B");
         assertThat(board.limitSeconds()).isEqualTo(120);
         assertThat(board.remainingSeconds()).isEqualTo(120);
-        assertThat(board.mode()).isEqualTo("BODY");
-        assertThat(board.word()).isIn("코끼리", "기린");
+        assertThat(currentWord()).isIn("코끼리", "기린");
         assertThat(service.topics()).containsEntry("동물", 1).containsEntry("직업", 1);
     }
 
     @Test
-    @DisplayName("[예외] 0 이하의 제한 시간, 없는 주제, 턴 진행 중의 설정 변경은 거부된다")
+    @DisplayName("[예외] 0 이하의 제한 시간, 턴 진행 중의 시간 변경은 거부된다")
     void rejectsBadSetup() {
         words("동물", "코끼리", "기린");
 
-        assertThatThrownBy(() -> service.configure(Set.of(), 0, 90, PartySpeedMode.TALK, true))
+        assertThatThrownBy(() -> service.setLimits(0, 90))
                 .isInstanceOf(PartyGameException.class);
-        assertThatThrownBy(() -> service.configure(Set.of(), 90, -5, PartySpeedMode.TALK, true))
-                .isInstanceOf(PartyGameException.class);
-        assertThatThrownBy(() -> service.configure(Set.of("없는 주제"), 90, 90, PartySpeedMode.TALK, true))
+        assertThatThrownBy(() -> service.setLimits(90, -5))
                 .isInstanceOf(PartyGameException.class);
 
         begin(PartyTeam.A);
-        assertThatThrownBy(() -> service.configure(Set.of(), 30, 30, PartySpeedMode.TALK, true))
+        assertThatThrownBy(() -> service.setLimits(30, 30))
                 .isInstanceOf(PartyGameException.class);
         assertThat(service.consoleView().setup().getLimitSeconds()).containsEntry(PartyTeam.A, 90);
+    }
+
+    @Test
+    @DisplayName("[R-072] 콘솔에서 시간만 바꿔도 TV 에서 고른 주제와 팀은 그대로다")
+    void changingLimitsKeepsPickedTopic() {
+        words("동물", "코끼리", "기린");
+        service.pickTopic(PartyTeam.B, "동물");
+
+        service.setLimits(60, 120);
+
+        assertThat(service.boardView().pickedTopic()).isEqualTo("동물");
+        assertThat(service.boardView().pickedTeam()).isEqualTo("B");
+        service.start(PartyTeam.B);
+        assertThat(service.boardView().limitSeconds()).isEqualTo(120);
+    }
+
+    @Test
+    @DisplayName("[R-072] 옛 저장 파일(제시어 TV 표시·말로·콘솔에서 고른 주제)도 이어서 열리고, 제시어는 TV 에 안 나오며 주제는 TV 에서 다시 고른다")
+    void opensOldSnapshot() throws Exception {
+        words("동물", "코끼리", "기린");
+        java.nio.file.Files.writeString(file, """
+                {"version":5,"setup":{"topics":["동물"],"limitSeconds":{"A":90,"B":120},"mode":"TALK","wordOnBoard":true},
+                 "topicPicked":true,"pickedTeam":null}""");
+
+        service = serviceOn(file);
+
+        assertThat(service.consoleView().setup().getLimitSeconds()).containsEntry(PartyTeam.B, 120);
+        assertThat(service.boardView().pickedTopic()).isNull();
+        assertThatThrownBy(() -> service.start(PartyTeam.A)).isInstanceOf(PartyGameException.class)
+                .hasMessageContaining("TV");
+        begin(PartyTeam.A);
+        assertThat(objectMapper.writeValueAsString(service.boardView())).doesNotContain(currentWord());
     }
 
     // ---------- 턴 ----------
@@ -288,7 +301,7 @@ class PartySpeedQuizServiceTest {
     @DisplayName("[경계] 제한 시간 +1초까지의 정답은 받고, 그 뒤는 거부된다")
     void timeLimitWithGrace() {
         words("동물", "코끼리", "기린", "사자", "호랑이", "하마");
-        service.configure(Set.of(), 60, 60, PartySpeedMode.TALK, true);
+        service.setLimits(60, 60);
         begin(PartyTeam.A);
 
         clock.advance(59);
@@ -402,26 +415,11 @@ class PartySpeedQuizServiceTest {
     }
 
     @Test
-    @DisplayName("[주제] 콘솔 설정에서 고른 주제들은 두 팀이 이어서 쓴다")
-    void consoleTopicsServeBothTeams() {
-        words("동물", "코끼리", "기린");
-        words("직업", "소방관", "요리사");
-        service.configure(Set.of("동물", "직업"), 90, 90, PartySpeedMode.TALK, true);
-
-        service.start(PartyTeam.A);
-        service.finish();
-        service.start(PartyTeam.B);
-
-        assertThat(service.boardView().turnTeam()).isEqualTo("B");
-    }
-
-    @Test
     @DisplayName("[R-044] 고른 주제의 제시어가 떨어지면 턴이 끝난다 — 다른 주제로 넘어가지 않는다")
     void endsTurnWhenTopicRunsOut() {
         words("동물", "코끼리", "기린");
         words("직업", "소방관", "요리사");
-        service.configure(Set.of("동물"), 90, 90, PartySpeedMode.TALK, true);
-        begin(PartyTeam.A);
+        begin(PartyTeam.A, "동물");
         assertThat(currentWord()).isIn("코끼리", "기린");
         service.correct();
         assertThat(currentWord()).isIn("코끼리", "기린");
@@ -431,8 +429,7 @@ class PartySpeedQuizServiceTest {
         assertThat(service.boardView().phase()).isEqualTo("OVER");
         assertThat(service.boardView().results().get("A").correct()).isEqualTo(2);
         assertThat(service.topics()).containsEntry("직업", 2);
-        assertThatThrownBy(() -> service.start(PartyTeam.B)).isInstanceOf(PartyGameException.class)
-                .hasMessageContaining("다른 주제");
+        assertThatThrownBy(() -> service.pickTopic(PartyTeam.B, "동물")).isInstanceOf(PartyGameException.class);
         service.pickTopic(PartyTeam.B, "직업");
         service.start(PartyTeam.B);
         assertThat(currentWord()).isIn("소방관", "요리사");
@@ -467,7 +464,7 @@ class PartySpeedQuizServiceTest {
     @DisplayName("[R-045] 제한 시간이 되면 바로 끝난 턴이다 — 1초 기다리지 않고 상대 팀을 시작할 수 있다")
     void turnIsOverExactlyAtLimit() {
         words("동물", "코끼리", "기린", "사자", "호랑이");
-        service.configure(Set.of(), 60, 60, PartySpeedMode.TALK, true);
+        service.setLimits(60, 60);
         begin(PartyTeam.A);
         clock.advance(60);
         assertThat(service.boardView().phase()).isEqualTo("OVER");
@@ -482,7 +479,7 @@ class PartySpeedQuizServiceTest {
     @DisplayName("[R-045] 시간이 끝난 뒤 여유 1초 안의 정답은 세되, 보이지 않는 새 제시어를 뽑지 않는다")
     void graceAnswerDoesNotDrawNewWord() {
         words("동물", "코끼리", "기린", "사자", "호랑이");
-        service.configure(Set.of(), 60, 60, PartySpeedMode.TALK, true);
+        service.setLimits(60, 60);
         begin(PartyTeam.A);
         clock.advance(60);
         int unusedBefore = service.topics().get("동물");
@@ -493,6 +490,67 @@ class PartySpeedQuizServiceTest {
         assertThat(service.boardView().results().get("A").done()).isTrue();
         assertThat(service.topics().get("동물")).isEqualTo(unusedBefore);
         assertThatThrownBy(() -> service.correct()).isInstanceOf(PartyGameException.class);
+    }
+
+    @Test
+    @DisplayName("[R-071] 앞 팀이 한 주제는 다음 팀이 못 고르고, 재대결하면 풀린다")
+    void nextTeamCannotUseTopicOfFirstTeam() {
+        words("동물", "코끼리", "기린", "사자", "호랑이");
+        words("직업", "소방관", "요리사", "농부");
+        service.pickTopic(PartyTeam.B, "동물");
+        service.start(PartyTeam.B);
+        assertThat(service.boardView().lockedTopics()).isEmpty();
+        clock.advance(90); // 시간이 끝난 순간부터 화면에도 잠긴 것으로 보인다
+        assertThat(service.boardView().lockedTopics()).containsExactly("동물");
+
+        assertThatThrownBy(() -> service.pickTopic(PartyTeam.A, "동물")).isInstanceOf(PartyGameException.class)
+                .hasMessageContaining("상대 팀");
+        // 시간을 고치는 저장은 된다
+        service.setLimits(60, 60);
+
+        service.pickTopic(PartyTeam.A, "직업");
+        service.start(PartyTeam.A);
+        service.finish();
+        assertThat(service.boardView().lockedTopics()).isEmpty();
+        service.rematch();
+        service.pickTopic(PartyTeam.A, "동물");
+        service.start(PartyTeam.A);
+        assertThat(service.boardView().wordTopic()).isEqualTo("동물");
+    }
+
+    @Test
+    @DisplayName("[R-071] 앞 팀 턴을 취소하면 그 주제가 풀리고, 앱을 다시 켜도 잠긴 주제는 그대로다")
+    void topicLockFollowsCancelAndRestart() {
+        words("동물", "코끼리", "기린", "사자", "호랑이");
+        words("직업", "소방관", "요리사");
+        service.pickTopic(PartyTeam.A, "동물");
+        service.start(PartyTeam.A);
+        service.finish();
+
+        PartySpeedQuizService restarted = serviceOn(file);
+        assertThatThrownBy(() -> restarted.pickTopic(PartyTeam.B, "동물")).isInstanceOf(PartyGameException.class);
+
+        restarted.cancelTurn();
+        restarted.pickTopic(PartyTeam.B, "동물");
+        restarted.start(PartyTeam.B);
+        assertThat(restarted.boardView().turnTeam()).isEqualTo("B");
+    }
+
+    @Test
+    @DisplayName("[R-071] 남은 제시어가 있는 다른 주제가 없으면 잠그지 않는다 — 다음 팀이 아예 못 하게 되지 않게")
+    void doesNotLockWhenNothingElseIsLeft() {
+        words("동물", "코끼리", "기린", "사자");
+        words("직업", "소방관");
+        service.pickTopic(PartyTeam.A, "직업");
+        service.start(PartyTeam.A);
+        service.cancelTurn(); // 직업은 다 썼다
+
+        service.pickTopic(PartyTeam.A, "동물");
+        service.start(PartyTeam.A);
+        service.finish();
+        service.pickTopic(PartyTeam.B, "동물");
+        service.start(PartyTeam.B);
+        assertThat(service.boardView().wordTopic()).isEqualTo("동물");
     }
 
     @Test
@@ -515,21 +573,6 @@ class PartySpeedQuizServiceTest {
     }
 
     @Test
-    @DisplayName("[설정] 콘솔에서 주제를 다시 골라 저장하면 같은 주제라도 아무 팀이나 시작한다. 시간만 고치면 고른 팀 그대로")
-    void resavingTopicReleasesTeam() {
-        words("동물", "코끼리", "기린", "사자", "호랑이");
-        service.pickTopic(PartyTeam.A, "동물");
-        service.start(PartyTeam.A);
-        service.finish();
-        service.configure(java.util.List.of("동물"), 60, 60, PartySpeedMode.TALK, true, false);
-        assertThatThrownBy(() -> service.start(PartyTeam.B)).isInstanceOf(PartyGameException.class);
-
-        service.configure(java.util.List.of("동물"), 60, 60, PartySpeedMode.TALK, true, true);
-        service.start(PartyTeam.B);
-        assertThat(service.boardView().turnTeam()).isEqualTo("B");
-    }
-
-    @Test
     @DisplayName("[준비 시간] 시작을 누르면 3·2·1 동안 제시어가 안 보이고 시간도 안 간다 — 정답도 못 누른다")
     void countdownBeforeFirstWord() {
         words("동물", "코끼리", "기린", "사자");
@@ -540,7 +583,6 @@ class PartySpeedQuizServiceTest {
 
         assertThat(counted.boardView().phase()).isEqualTo("RUN");
         assertThat(counted.boardView().countdown()).isEqualTo(3);
-        assertThat(counted.boardView().word()).isNull();
         assertThat(counted.consoleView().word()).isNull();
         assertThat(counted.boardView().remainingSeconds()).isEqualTo(90);
         assertThatThrownBy(counted::correct).isInstanceOf(PartyGameException.class);
@@ -549,7 +591,7 @@ class PartySpeedQuizServiceTest {
         assertThat(counted.boardView().countdown()).isEqualTo(1);
         clock.advanceMillis(500);
         assertThat(counted.boardView().countdown()).isNull();
-        assertThat(counted.boardView().word()).isNotNull();
+        assertThat(counted.consoleView().word()).isNotNull();
         assertThat(counted.boardView().remainingSeconds()).isEqualTo(90);
         counted.correct();
         assertThat(counted.boardView().results().get("A").correct()).isEqualTo(1);
@@ -559,10 +601,10 @@ class PartySpeedQuizServiceTest {
     @DisplayName("[결과] 턴이 끝난 뒤 제한 시간을 바꿔도 결과에는 실제로 한 시간이 남는다")
     void resultKeepsLimitOfThatTurn() {
         words("동물", "코끼리", "기린", "사자");
-        service.configure(java.util.List.of("동물"), 90, 60, PartySpeedMode.TALK, true);
-        service.start(PartyTeam.A);
+        service.setLimits(90, 60);
+        begin(PartyTeam.A);
         service.finish();
-        service.configure(java.util.List.of("동물"), 30, 45, PartySpeedMode.TALK, true);
+        service.setLimits(30, 45);
 
         assertThat(service.boardView().limits()).containsEntry("A", 90).containsEntry("B", 45);
         service.rematch();
@@ -600,33 +642,9 @@ class PartySpeedQuizServiceTest {
     }
 
     @Test
-    @DisplayName("[R-049] 주제를 여러 개 고르면 그 주제들에서만 나온다 (두 팀이 같은 조건으로 붙게)")
-    void drawsFromSeveralTopics() {
-        words("동물", "코끼리", "기린");
-        words("직업", "소방관", "요리사");
-        words("물건", "텀블러", "우산");
-        service.configure(Set.of("동물", "직업"), 90, 90, PartySpeedMode.TALK, true);
-        begin(PartyTeam.A);
-
-        Set<String> seen = new HashSet<>();
-        seen.add(currentWord());
-        for (int i = 0; i < 3; i++) {
-            service.correct();
-            seen.add(currentWord());
-        }
-
-        assertThat(seen).containsExactlyInAnyOrder("코끼리", "기린", "소방관", "요리사");
-        assertThat(service.consoleView().setup().getTopics()).containsExactlyInAnyOrder("동물", "직업");
-        assertThatThrownBy(() -> {
-            service.finish();
-            service.configure(Set.of("동물", "없는 주제"), 90, 90, PartySpeedMode.TALK, true);
-        }).isInstanceOf(PartyInputException.class);
-    }
-
-    @Test
     @DisplayName("[정상] 보드는 턴이 없을 때도 두 팀의 제한 시간을 받는다")
     void boardShowsBothLimits() {
-        service.configure(Set.of(), 60, 45, PartySpeedMode.TALK, true);
+        service.setLimits(60, 45);
 
         assertThat(service.boardView().phase()).isEqualTo("WAIT");
         assertThat(service.boardView().limits()).containsEntry("A", 60).containsEntry("B", 45);
@@ -659,13 +677,11 @@ class PartySpeedQuizServiceTest {
     void topicsCanChangeBetweenTurns() {
         words("동물", "코끼리", "기린", "사자");
         words("직업", "소방관", "요리사", "의사");
-        service.configure(Set.of("동물"), 90, 90, PartySpeedMode.TALK, true);
-        begin(PartyTeam.A);
+        begin(PartyTeam.A, "동물");
         service.correct();
         service.finish();
 
-        service.configure(Set.of("직업"), 90, 90, PartySpeedMode.TALK, true);
-        begin(PartyTeam.B);
+        begin(PartyTeam.B, "직업");
 
         Set<String> seen = new HashSet<>();
         seen.add(currentWord());
@@ -714,7 +730,6 @@ class PartySpeedQuizServiceTest {
         PartySpeedBoardView board = service.boardView();
         assertThat(board.results().get("A").correct()).isEqualTo(1);
         assertThat(board.phase()).isEqualTo("OVER");
-        assertThat(board.word()).isNull();
         assertThat(service.consoleView().word()).isNull();
     }
 
@@ -775,7 +790,7 @@ class PartySpeedQuizServiceTest {
     @DisplayName("[정상] 재대결은 결과만 비우고 나온 제시어 기록과 설정은 유지한다")
     void rematchKeepsUsedWords() {
         words("동물", "코끼리", "기린", "사자");
-        service.configure(Set.of(), 30, 30, PartySpeedMode.TALK, true);
+        service.setLimits(30, 30);
         begin(PartyTeam.A);
         String first = currentWord();
         service.correct();
@@ -849,9 +864,9 @@ class PartySpeedQuizServiceTest {
     @Test
     @DisplayName("[예외] 값이 틀린 설정은 단계 오류와 구분된다")
     void inputErrorsAreDistinct() {
-        assertThatThrownBy(() -> service.configure(Set.of(), 0, 90, PartySpeedMode.TALK, true))
+        assertThatThrownBy(() -> service.setLimits(0, 90))
                 .isInstanceOf(PartyInputException.class);
-        assertThatThrownBy(() -> service.configure(Set.of("없는 주제"), 90, 90, PartySpeedMode.TALK, true))
+        assertThatThrownBy(() -> service.pickTopic(PartyTeam.A, "없는 주제"))
                 .isInstanceOf(PartyInputException.class);
         assertThatThrownBy(() -> service.correct())
                 .isInstanceOf(PartyGameException.class).isNotInstanceOf(PartyInputException.class);
@@ -860,17 +875,15 @@ class PartySpeedQuizServiceTest {
     // ---------- 노출 ----------
 
     @Test
-    @DisplayName("[노출] '콘솔만' 이면 보드 상태에 제시어가 없고, 안 나온 제시어는 어디에도 없다")
+    @DisplayName("[R-072] TV(보드) 상태에는 지금 제시어가 절대 없다 — 처음에도, 전부 초기화한 뒤에도. 안 나온 제시어는 콘솔에도 없다")
     void boardHidesWord() throws Exception {
         words("동물", "코끼리", "기린", "사자");
-        service.configure(Set.of(), 90, 90, PartySpeedMode.TALK, false);
         begin(PartyTeam.A);
         String current = currentWord();
 
         String board = objectMapper.writeValueAsString(service.boardView());
         String console = objectMapper.writeValueAsString(service.consoleView());
 
-        assertThat(service.boardView().word()).isNull();
         assertThat(board).doesNotContain("코끼리", "기린", "사자");
         assertThat(console).contains(current);
         for (String word : Set.of("코끼리", "기린", "사자")) {
@@ -879,18 +892,16 @@ class PartySpeedQuizServiceTest {
             }
         }
 
-        service.finish();
-        service.rematch();
-        service.configure(Set.of(), 90, 90, PartySpeedMode.TALK, true);
+        service.reset();
         begin(PartyTeam.A);
-        assertThat(service.boardView().word()).isEqualTo(currentWord()).isNotNull();
+        assertThat(currentWord()).isNotNull();
+        assertThat(objectMapper.writeValueAsString(service.boardView())).doesNotContain("코끼리", "기린", "사자");
     }
 
     @Test
-    @DisplayName("[R-067] '콘솔만' 이어도 TV 에는 방금 맞히거나 패스한 제시어가 나온다 — 지금 제시어는 끝까지 안 나온다")
+    @DisplayName("[R-067] TV 에는 방금 맞히거나 패스한 제시어가 나온다 — 지금 제시어는 끝까지 안 나온다")
     void boardShowsLastWordOnly() throws Exception {
         words("동물", "코끼리", "기린", "사자", "호랑이");
-        service.configure(Set.of(), 90, 90, PartySpeedMode.TALK, false);
         begin(PartyTeam.A);
         assertThat(service.boardView().lastWord()).isNull();
         String first = currentWord();
@@ -922,7 +933,7 @@ class PartySpeedQuizServiceTest {
     @DisplayName("[정상] 앱을 다시 켜도 설정·결과·나온 제시어·진행 중인 턴의 남은 시간이 이어진다")
     void restoresAfterRestart() {
         words("동물", "코끼리", "기린", "사자");
-        service.configure(Set.of("동물"), 60, 45, PartySpeedMode.BODY, false);
+        service.setLimits(60, 45);
         begin(PartyTeam.A);
         service.correct();
         String current = currentWord();
@@ -938,7 +949,6 @@ class PartySpeedQuizServiceTest {
         assertThat(board.version()).isGreaterThan(service.boardView().version());
         assertThat(restarted.consoleView().word()).isEqualTo(current);
         assertThat(restarted.consoleView().setup().getLimitSeconds()).containsEntry(PartyTeam.B, 45);
-        assertThat(restarted.consoleView().setup().getMode()).isEqualTo(PartySpeedMode.BODY);
         assertThat(restarted.consoleView().canUndo()).isTrue();
 
         restarted.correct();
@@ -949,7 +959,7 @@ class PartySpeedQuizServiceTest {
     @DisplayName("[정상] 초기화는 설정·결과·나온 제시어를 전부 비우고 저장 파일을 지운다")
     void resetClearsEverything() {
         words("동물", "코끼리");
-        service.configure(Set.of(), 30, 30, PartySpeedMode.BODY, false);
+        service.setLimits(30, 30);
         begin(PartyTeam.A);
         service.correct();
         assertThat(file).exists();

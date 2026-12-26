@@ -71,7 +71,54 @@
     gap: 1.5vw;
 }
 
+/* 파티 보드 머리줄: 팀 이름표와 점 — 앉은 자리와 같게 왼쪽 A, 오른쪽 B */
+.pb-hdr.sides {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+}
+
+.pb-head-team {
+    display: flex;
+    align-items: center;
+    gap: 1.2vw;
+}
+
+.pb-head-team.b {
+    justify-content: flex-end;
+}
+
+.pb-dots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6vw;
+}
+
+.pb-dots i {
+    box-sizing: border-box;
+    width: 1.6vw;
+    height: 1.6vw;
+    border: 0.2vw solid var(--info);
+    border-radius: 50%;
+    background: var(--info);
+}
+
+.b .pb-dots i {
+    border-color: var(--pink);
+    background: var(--pink);
+}
+
+.pb-dots .out,
+.b .pb-dots .out {
+    border-color: var(--text-muted);
+    background: transparent;
+}
+
+.pb-dots .new {
+    animation: pb-escape 0.5s ease-out 3;
+}
+
 .pb-team {
+    white-space: nowrap;
     padding: 0.8vh 1.5vw;
     border-radius: 0.75rem;
     font-size: 2vw;
@@ -127,7 +174,7 @@
     border-radius: 0.5rem;
 }
 
-/* 양옆 명단 — 앉은 자리와 같게 왼쪽 A, 오른쪽 B. 명단이 없으면(.has-roster 아님) 가운데만 */
+/* 양옆 명단(점수판·종료 화면만) — 앉은 자리와 같게 왼쪽 A, 오른쪽 B. 그 밖에는(.has-roster 아님) 가운데만 */
 .pb-stage {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -290,18 +337,33 @@
     font-size: calc(var(--pb-u) * 3.4);
 }
 
-.pb-choose .pb-fullscreen {
+/* 고르는 동안에는 칸이 남은 높이를 다 쓴다. 아래는 [전체화면] 자리 */
+.pb-body > .pb-choose:has(.pb-types:not([hidden])) {
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100%;
+    box-sizing: border-box;
+    padding-bottom: 3vh;
+}
+
+.pb-tools {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.pb-choose .pb-tools {
     position: absolute;
     right: 3vw;
     bottom: 1.5vh;
-    margin: 0;
 }
 
 .pb-types {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: var(--pb-u);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(0, 1fr);
+    gap: calc(var(--pb-u) * 1.2);
     width: 100%;
+    height: 100%;
 }
 
 .pb-type,
@@ -319,13 +381,22 @@
 .pb-type {
     display: flex;
     flex-direction: column;
-    gap: calc(var(--pb-u) * 0.8);
-    padding: calc(var(--pb-u) * 1.2);
-    text-align: left;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--pb-u) * 0.6);
+    padding: calc(var(--pb-u) * 0.8);
+    font-size: calc(var(--pb-u) * 3.7);
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+.pb-type b {
+    font-size: calc(var(--pb-u) * 2.8);
 }
 
 .pb-type.wide {
     grid-column: span 2;
+    font-size: calc(var(--pb-u) * 6);
 }
 
 .pb-type:hover:enabled,
@@ -340,8 +411,7 @@
 }
 
 .pb-type:disabled,
-.pb-option:disabled,
-.pb-type-subs .empty {
+.pb-option:disabled {
     opacity: 0.35;
 }
 
@@ -350,42 +420,9 @@
     cursor: default;
 }
 
-.pb-type-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    font-size: calc(var(--pb-u) * 2.4);
-    font-weight: 800;
-}
-
-.pb-type-head b,
+.pb-type b,
 .pb-option b {
     color: var(--warning);
-}
-
-.pb-type-body {
-    display: grid;
-    flex: 1;
-}
-
-.pb-type-subs {
-    display: flex;
-    flex-wrap: wrap;
-    align-content: flex-start;
-    gap: calc(var(--pb-u) * 0.5);
-}
-
-.pb-type-subs span {
-    padding: calc(var(--pb-u) * 0.2) calc(var(--pb-u) * 0.6);
-    border-radius: 0.5rem;
-    background: var(--bg-base);
-    color: var(--text-secondary);
-    font-size: calc(var(--pb-u) * 1.4);
-    white-space: nowrap;
-}
-
-.pb-type-subs b {
-    color: var(--text-primary);
 }
 
 /* 유형을 고르는 팀 — 제목 앞 이름표, 아직 모르면 팀부터 고르는 버튼 */
@@ -455,6 +492,16 @@
     font-weight: 700;
 }
 
+/* 스피드퀴즈 보드도 .pb-option 을 쓴다 — 파티 보드만 크게 */
+#pbOptions .pb-option {
+    flex-basis: calc(var(--pb-u) * 29);
+    font-size: calc(var(--pb-u) * 2.8);
+}
+
+#pbOptions .pb-option.all {
+    flex-basis: 100%;
+}
+
 .pb-option.all {
     flex-basis: 100%;
     justify-content: center;
@@ -468,14 +515,16 @@
     font-size: calc(var(--pb-u) * 1.8);
 }
 
-.pb-fullscreen {
-    margin-top: 2vh;
+.pb-tool {
     padding: 0.5rem 1rem;
     border-radius: 0.5rem;
     border: 1px solid var(--border-color);
     background: var(--bg-elevated);
     color: var(--text-secondary);
+    font-family: inherit;
     font-size: 1rem;
+    text-decoration: none;
+    cursor: pointer;
 }
 
 /* 문제 */
@@ -739,27 +788,6 @@
 }
 
 /* 양옆 명단이 있으면 가운데가 60vw 쯤으로 좁아진다 — 큰 글자를 그만큼 줄인다 */
-.has-roster .pb-choose,
-.has-roster .pb-body > .pb-reveal {
-    --pb-u: min(0.8vw, 1.422vh);
-}
-
-.has-roster .pb-types {
-    grid-template-columns: repeat(3, 1fr);
-}
-
-.has-roster .pb-type.wide {
-    grid-column: 1 / -1;
-}
-
-.has-roster .pb-text {
-    font-size: 6.5vw;
-}
-
-.has-roster .pb-listen .pb-big {
-    font-size: 4.5vw;
-}
-
 .has-roster .pb-vs-row {
     width: 100%;
     gap: 2vw;
@@ -811,9 +839,8 @@
         --pb-u: 1.6vw;
     }
 
-    .pb-types,
-    .has-roster .pb-types {
-        grid-template-columns: repeat(2, 1fr);
+    .pb-types {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
@@ -824,6 +851,25 @@
     .pb-hdr {
         flex-direction: column;
         align-items: flex-start;
+    }
+
+    .pb-hdr.sides {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .sides .pb-title {
+        grid-column: 1 / -1;
+        grid-row: 1;
+    }
+
+    .pb-head-team {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .pb-head-team.b {
+        flex-direction: column-reverse;
+        align-items: flex-end;
     }
 
     .pb-cat {

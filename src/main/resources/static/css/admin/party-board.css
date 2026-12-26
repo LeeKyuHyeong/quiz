@@ -354,7 +354,18 @@
 .pb-choose .pb-tools {
     position: absolute;
     right: 3vw;
-    bottom: 1.5vh;
+    bottom: 1vh;
+}
+
+/* 유형 칸 아래 빈 공간(약 7vh)을 넘지 않게 — 낮은 창에서 칸과 겹쳤다 */
+.pb-choose .pb-tool {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: min(2.7rem, 5vh);
+    min-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
 }
 
 .pb-types {
